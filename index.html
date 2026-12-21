@@ -3,8 +3,8 @@
 <head>
 <script>
 /* ===== UPDATE DETAILS: change these two lines for each update ===== */
-window.UPDATE_VERSION = "0.8.0 B";
-window.UPDATE_NOTES = "Tidied the layout of the button list on the Instructions screen.";
+window.UPDATE_VERSION = "0.8.2 B";
+window.UPDATE_NOTES = "Better layout on unfolded phones: matching header and same-size play buttons.";
 /* ================================================================== */
 </script>
 <script>
@@ -9385,6 +9385,27 @@ main>div[style*="relative"]{flex:0 0 auto}
 /* Main title on the start screen and the game over screen: a touch larger than the heading below it. */
 .overlay.home:has(#start) .home-title,.overlay.home:has(#again) .home-title{font-size:clamp(24px,5.6vw,34px)}
 </style>
-
-
-
+<style id="unfolded">
+/* Unfolded phones and tablets: header wraps as in portrait, all nine play buttons one size. */
+@media(min-width:600px){
+  .stats{max-width:390px;margin-left:auto;margin-right:auto;column-gap:14px;row-gap:0}
+  header{margin-bottom:0}
+  .toolbar,.touch,.touch-row,.touch-row.tactical,.touch-row:not(.tactical){width:100%;max-width:520px;margin-left:auto;margin-right:auto}
+}
+</style>
+<script>
+/* Unfolded: measure the header and buttons, then give the play area only the height that is left. */
+(() => {
+  const wide = matchMedia('(min-width:600px)');
+  const canvas = document.getElementById('game'), head = document.querySelector('main>header');
+  const pad = document.querySelector('.toolbar').parentElement;
+  function fitPlay() {
+    if (!wide.matches) { canvas.style.removeProperty('--chrome'); return; }
+    const gap = parseFloat(getComputedStyle(head.parentElement).rowGap) || 0;
+    canvas.style.setProperty('--chrome', Math.ceil(head.offsetHeight + pad.offsetHeight + gap * 2 + 8) + 'px', 'important');
+  }
+  if (window.ResizeObserver) { const o = new ResizeObserver(fitPlay); o.observe(head); o.observe(pad); }
+  addEventListener('resize', fitPlay);
+  fitPlay();
+})();
+</script>
