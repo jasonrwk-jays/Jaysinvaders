@@ -3,7 +3,7 @@
 <head>
 <script>
 /* ===== UPDATE DETAILS: change these two lines for each update ===== */
-window.UPDATE_VERSION = "0.7.4 B";
+window.UPDATE_VERSION = "0.7.6 B";
 window.UPDATE_NOTES = "You will now see what's new after each update.";
 /* ================================================================== */
 </script>
@@ -9310,6 +9310,7 @@ main > .hint{display:none}
   }
   addEventListener('load', check);
   document.addEventListener('visibilitychange', check);
+  setInterval(check, 60000);                                    // and once a minute while waiting on the start screen
 })();
 </script>
 </body></html>
