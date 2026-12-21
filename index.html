@@ -2,6 +2,12 @@
 <html lang="en">
 <head>
 <script>
+/* ===== UPDATE DETAILS: change these two lines for each update ===== */
+window.UPDATE_VERSION = "0.7.1 B";
+window.UPDATE_NOTES = "You will now see what's new after each update.";
+/* ================================================================== */
+</script>
+<script>
 /* THEME ENGINE: BLUE (default), RED, ORANGE, YELLOW, DARK GREEN, PINK, OLD BROWN, SILVER, SMOKE, REACTIVE (last). Border visibility is an independent option. */
 (() => {
   const ORDER = ['blue', 'red', 'orange', 'yellow', 'darkgreen', 'pink', 'oldbrown', 'silver', 'smoke', 'reactive'];
@@ -9049,7 +9055,7 @@ html.jays-transparent-borders select {
       if (start) {
         const ver = document.createElement('div');
         ver.className = 'home-version';
-        ver.textContent = 'V0.7.0 B';
+        ver.textContent = 'V' + window.UPDATE_VERSION;
         title.appendChild(ver);
       }
       box.prepend(title);
@@ -9250,6 +9256,38 @@ main > .hint{display:none}
     ]);
   };
   if (!get('jaysFlashAsked')) window.jaysFlashAsk();
+})();
+</script>
+<script>
+/* "What's new" popup: shows once on the start screen for each UPDATE_VERSION. */
+(() => {
+  const KEY = 'jaysUpdateSeen';
+  const overlay = document.getElementById('overlay');
+  if (!overlay) return;
+  let box = null;
+  const seen = () => { try { return localStorage.getItem(KEY); } catch { return window.UPDATE_VERSION; } };
+  const block = e => { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'Enter' || e.key === 'Escape') close(); };
+  function close() {
+    try { localStorage.setItem(KEY, window.UPDATE_VERSION); } catch {}
+    removeEventListener('keydown', block, true);
+    box?.remove(); box = null;
+    clearInterval(timer);
+    window.jaysResetIdle?.();
+  }
+  const timer = setInterval(() => {
+    if (box) { window.jaysResetIdle?.(); return; }        // no intro demo behind the message
+    if (seen() === window.UPDATE_VERSION) { clearInterval(timer); return; }
+    if (!overlay.classList.contains('home') || window.jaysMode === 'flashask') return;
+    box = document.createElement('div');
+    box.id = 'whats-new';
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,11,32,.96)';
+    box.innerHTML = '<div style="max-width:340px;width:100%;max-height:100%;overflow:auto;text-align:center;font:16px/1.5 monospace;color:#dff3ff"><h2 style="margin:0 0 6px">WHAT&#39;S NEW</h2><b></b><p style="white-space:pre-line"></p><button type="button" style="display:block;width:100%;padding:14px;font:bold 18px monospace;color:#dff3ff;background:#10244d;border:2px solid #6fc3ff;border-radius:8px">OK</button></div>';
+    box.querySelector('b').textContent = 'Version ' + window.UPDATE_VERSION;
+    box.querySelector('p').textContent = window.UPDATE_NOTES;
+    box.querySelector('button').onclick = e => { e.stopPropagation(); close(); };
+    addEventListener('keydown', block, true);
+    document.body.appendChild(box);
+  }, 300);
 })();
 </script>
 </body></html>
