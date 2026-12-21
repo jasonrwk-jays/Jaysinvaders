@@ -3,8 +3,8 @@
 <head>
 <script>
 /* ===== UPDATE DETAILS: change these two lines for each update ===== */
-window.UPDATE_VERSION = "0.7.6 B";
-window.UPDATE_NOTES = "You will now see whats new after updtes.";
+window.UPDATE_VERSION = "0.7.3 B";
+window.UPDATE_NOTES = "You will now see what's new after each update.";
 /* ================================================================== */
 </script>
 <script>
@@ -9288,6 +9288,28 @@ main > .hint{display:none}
     addEventListener('keydown', block, true);
     document.body.appendChild(box);
   }, 300);
+})();
+</script>
+<script>
+/* Ask the server for the newest version on opening and on returning to the app; reload if it differs. */
+(() => {
+  if (!location.protocol.startsWith('http')) return;
+  let busy = false;
+  async function check() {
+    if (busy || document.hidden || !['ready', undefined].includes(window.jaysMode)) return;   // never during a game
+    busy = true;
+    try {
+      const res = await fetch('index.html?check=' + Date.now(), { cache: 'no-store' });
+      const found = res.ok && (await res.text()).match(/window\.UPDATE_VERSION\s*=\s*"([^"]*)"/);
+      if (found && found[1] !== window.UPDATE_VERSION && sessionStorage.getItem('jaysReloaded') !== found[1]) {
+        sessionStorage.setItem('jaysReloaded', found[1]);       // one try per version, so it cannot loop
+        location.replace(location.pathname + '?v=' + encodeURIComponent(found[1]));
+      }
+    } catch (e) {}                                              // offline: carry on with this copy
+    busy = false;
+  }
+  addEventListener('load', check);
+  document.addEventListener('visibilitychange', check);
 })();
 </script>
 </body></html>
