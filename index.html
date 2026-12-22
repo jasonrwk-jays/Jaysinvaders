@@ -5,8 +5,9 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.15 B";
+window.UPDATE_VERSION = "0.8.16 B";
 window.UPDATE_HISTORY = [
+  ["0.8.16 B", "Turning RUMBLE on shows a note that phone vibration must be enabled in system settings."],
   ["0.8.15 B", "Options spacing eased slightly so the tighter layout is less cramped."],
   ["0.8.14 B", "Options screen spacing tightened so the extra CONTROLS button fits without scrolling."],
   ["0.8.13 B", "Options screen: CONTROLS toggle under Flash to put the weapon or movement row on top."],
@@ -9242,6 +9243,10 @@ html.jays-transparent-borders select {
         window.jaysOptions.swapRows = window.jaysOptions.swapRows === false;
         try { localStorage.setItem('jaysOptions', JSON.stringify(window.jaysOptions)); } catch {}
         window.jaysApplyRowOrder?.();
+      } else if (opt === 'rumble') {
+        const next = window.jaysOptions.rumble === false;
+        window.jaysSetOption('rumble', next);
+        if (next) window.jaysRumbleNote?.();
       } else {
         window.jaysSetOption(opt, opt === 'borders' ? window.jaysOptions.borders !== true : window.jaysOptions[opt] === false);
       }
@@ -9435,6 +9440,29 @@ main > .hint{display:none}
   if ('serviceWorker' in navigator && window.isSecureContext) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
+})();
+</script>
+<script>
+/* Rumble note: vibration cannot be forced on from the page if the phone has it disabled. */
+(() => {
+  const BTN = 'display:block;width:100%;margin:12px 0 0;padding:14px;font:bold 18px monospace;color:#dff3ff;background:#10244d;border:2px solid #6fc3ff;border-radius:8px';
+  window.jaysRumbleNote = () => {
+    let box = document.getElementById('rumble-note');
+    if (box) box.remove();
+    const prevMode = window.jaysMode;
+    window.jaysMode = 'rumblenote';
+    box = document.createElement('div');
+    box.id = 'rumble-note';
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,11,32,.96)';
+    box.innerHTML = '<div style="max-width:340px;width:100%;text-align:center;font:16px/1.5 monospace;color:#dff3ff"><h2 style="margin:0 0 12px">RUMBLE</h2><p style="margin:0">This must be enabled on your phone if turned off to function. The game cannot force vibration on from here.</p><button type="button" style="' + BTN + '">OK</button></div>';
+    const close = () => {
+      box.remove();
+      window.jaysMode = prevMode;
+    };
+    box.querySelector('button').onclick = e => { e.stopPropagation(); close(); };
+    box.addEventListener('click', e => { if (e.target === box) close(); });
+    document.body.appendChild(box);
+  };
 })();
 </script>
 <script>
