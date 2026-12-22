@@ -5,8 +5,10 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.16 B";
+window.UPDATE_VERSION = "0.8.18 B";
 window.UPDATE_HISTORY = [
+  ["0.8.18 B", "High scores are now shared online with all players. Added a sleeping alien scene and a hidden auto update switch."],
+  ["0.8.17 B", "New OLED theme in Options: pure black backgrounds."],
   ["0.8.16 B", "Turning RUMBLE on shows a note that phone vibration must be enabled in system settings."],
   ["0.8.15 B", "Options spacing eased slightly so the tighter layout is less cramped."],
   ["0.8.14 B", "Options screen spacing tightened so the extra CONTROLS button fits without scrolling."],
@@ -26,9 +28,9 @@ window.UPDATE_HISTORY = [
 /* ============================================ */
 </script>
 <script>
-/* THEME ENGINE: BLUE (default), RED, ORANGE, YELLOW, DARK GREEN, PINK, OLD BROWN, SILVER, SMOKE, REACTIVE (last). Border visibility is an independent option. */
+/* THEME ENGINE: BLUE (default), RED, ORANGE, YELLOW, DARK GREEN, PINK, OLD BROWN, SILVER, SMOKE, OLED, REACTIVE (last). Border visibility is an independent option. */
 (() => {
-  const ORDER = ['blue', 'red', 'orange', 'yellow', 'darkgreen', 'pink', 'oldbrown', 'silver', 'smoke', 'reactive'];
+  const ORDER = ['blue', 'red', 'orange', 'yellow', 'darkgreen', 'pink', 'oldbrown', 'silver', 'smoke', 'oled', 'reactive'];
   const isBase = () => theme === 'blue' || theme === 'reactive'; // reactive keeps the blue screens; only the game sky reacts
   let theme = 'blue';
   let bordersOn = false;
@@ -84,7 +86,8 @@ window.UPDATE_HISTORY = [
       const [h, sat, l] = toHsl(c[0], c[1], c[2]);
       if (h >= 165 && h <= 260 && sat > 0.15 && (!darkOnly || l < 0.2)) {
         let nh = h, ns = sat, nl = l;
-        if (theme === 'red') nh = 355;
+        if (theme === 'oled') { if (l < 0.2) nl = 0; } // pure black backgrounds, blue accents kept
+        else if (theme === 'red') nh = 355;
         else if (theme === 'smoke') { nh = 215; ns = Math.min(sat * 0.1, 0.1); if (l < 0.3) nl = 0.09 + l * 0.6; }
         else if (theme === 'darkgreen') nh = 135;
         else if (theme === 'yellow') nh = 52;
@@ -145,6 +148,7 @@ window.UPDATE_HISTORY = [
   }
   function apply() {
     document.documentElement.classList.toggle('jays-transparent-borders', !bordersOn);
+    document.documentElement.classList.toggle('jays-oled', theme === 'oled');
     themeSheets();
     themeInline();
   }
@@ -155,6 +159,8 @@ window.UPDATE_HISTORY = [
     setBorders(on) { bordersOn = on !== false; apply(); }
   };
   document.addEventListener('DOMContentLoaded', apply);
+  // Pop-ups are added after the theme is applied, so recolour them too (OLED).
+  document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => { if (theme === 'oled') themeInline(); }).observe(document.body, { childList: true }));
   window.addEventListener('load', () => { apply(); setTimeout(apply, 400); });
 })();
 </script>
@@ -210,6 +216,11 @@ h1{font-size:clamp(20px,3.4vw,32px);letter-spacing:.08em;margin:0;line-height:1.
 .stage.crt-oldbw canvas#game{filter:grayscale(1) contrast(1.18) brightness(1.15) drop-shadow(0 0 4px rgba(230,255,240,.6));box-shadow:0 0 28px rgba(230,255,240,.22),inset 0 0 60px rgba(0,0,0,.6)}
 .stage.crt-old::after,.stage.crt-oldbw::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:9% / 7%;overflow:hidden;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 2px,rgba(0,0,0,.3) 3px,rgba(0,0,0,.3) 4px),radial-gradient(ellipse at center,rgba(255,255,255,.05) 0%,rgba(0,0,0,0) 45%,rgba(0,0,0,.65) 100%);box-shadow:inset 0 0 70px 18px rgba(0,0,0,.75);mix-blend-mode:multiply}
 .stage.crt-old::before,.stage.crt-oldbw::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:9% / 7%;background:#000;animation:crtFlicker .22s steps(2,end) infinite}
+/* Borders OFF: no glowing edge round the play screen in the OLD screen modes. */
+html.jays-transparent-borders .stage.crt-old canvas#game{box-shadow:none;filter:contrast(1.14) brightness(1.14) saturate(1.3)}
+html.jays-transparent-borders .stage.crt-oldbw canvas#game{box-shadow:none;filter:grayscale(1) contrast(1.18) brightness(1.15)}
+html.jays-transparent-borders .stage.crt-old::before{box-shadow:none}
+html.jays-transparent-borders .stage.crt-oldbw::before{box-shadow:none}
 /* CRT OLD BROKEN / OLD B&W BROKEN: the OLD look, plus a failing-tube flicker and slanted scan bands that sweep across now and then */
 @keyframes crtBrokenFlicker{0%,100%{opacity:1;transform:none}7%{opacity:.86}8%{opacity:1}23%{opacity:.93;transform:translateX(1px)}24%{opacity:1;transform:none}41%{opacity:.78}42%{opacity:.97;transform:translateX(-1px)}43%{opacity:1;transform:none}58%{opacity:.9}71%{opacity:1}72%{opacity:.6;transform:translateX(3px) skewX(.4deg)}73%{opacity:.95;transform:translateX(-2px)}74%{opacity:1;transform:none}88%{opacity:.88}89%{opacity:1}}
 @keyframes crtFlickerHard{0%{opacity:.04}12%{opacity:.3}15%{opacity:.06}33%{opacity:.18}38%{opacity:.02}55%{opacity:.36}58%{opacity:.08}77%{opacity:.2}84%{opacity:.03}93%{opacity:.28}}
@@ -494,7 +505,7 @@ html.jays-transparent-borders select {
       .slice(0, 10);
   }
 
-  function loadBoard() {
+  function loadLocalBoard() {
     try {
       const storage = window.localStorage;
       if (!storage) return memoryBoard;
@@ -523,6 +534,75 @@ html.jays-transparent-borders select {
       return memoryBoard;
     }
   }
+
+  // ---------------- Shared online high score table (Firebase Realtime Database) ----------------
+  const DB_URL = 'https://jaysinvaders-default-rtdb.firebaseio.com';
+  const SHARED_KEY = 'jaysSharedBoard', QUEUE_KEY = 'jaysScoreQueue', SEEDED_KEY = 'jaysScoresSent';
+  const readJson = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+  let syncing = false, syncAgain = false, lastSync = 0;
+
+  // Shared table (plus any scores still waiting to be sent). Before the first download, this phone's own table.
+  function loadBoard() {
+    const shared = readJson(SHARED_KEY);
+    if (!Array.isArray(shared)) return loadLocalBoard();
+    const have = new Set(shared.map(r => r.id));
+    return normalizeBoard(shared.concat((readJson(QUEUE_KEY) || []).filter(r => !have.has(r.id))));
+  }
+
+  function queueScore(row) {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    writeJson(QUEUE_KEY, (readJson(QUEUE_KEY) || []).concat({ id, name: row.name, score: row.score, wave: row.wave || 0 }).slice(-20));
+  }
+
+  const request = (path, options) => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), 8000);
+    return fetch(DB_URL + path, { cache: 'no-store', signal: stop.signal, ...options });
+  };
+
+  async function syncScores() {
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    lastSync = Date.now();
+    try {
+      // Once per phone: send the scores already saved here.
+      if (!readJson(SEEDED_KEY)) {
+        loadLocalBoard().filter(r => /^[A-Z0-9]{3}$/.test(r.name)).forEach(queueScore);
+        writeJson(SEEDED_KEY, true);
+      }
+      for (const row of readJson(QUEUE_KEY) || []) {
+        const path = '/scores/' + row.id + '.json';
+        let sent = (await request(path, { method: 'PUT', body: JSON.stringify({ name: row.name, score: row.score, wave: row.wave }) })).ok;
+        if (!sent) { const there = await request(path); sent = there.ok && (await there.json()) !== null; }
+        if (sent) writeJson(QUEUE_KEY, (readJson(QUEUE_KEY) || []).filter(r => r.id !== row.id));
+      }
+      const res = await request('/scores.json?orderBy=%22score%22&limitToLast=10');
+      if (res.ok) {
+        const data = await res.json();
+        writeJson(SHARED_KEY, Object.entries(data || {}).map(([id, r]) => ({ id, name: r.name, score: r.score, wave: r.wave })));
+        showScores();
+      }
+    } catch {}   // offline: keep the saved table and try again later
+    syncing = false;
+    if (syncAgain) { syncAgain = false; syncScores(); }
+  }
+
+  function showScores() {
+    const list = document.getElementById('hiscores-list');
+    if (list) list.innerHTML = boardRowsHtml(10);
+    if (game.mode !== 'ready') return;
+    game.highScore = loadHighScore();
+    const name = document.getElementById('hs-menu-name'), score = document.getElementById('hs-menu-score');
+    if (name) name.textContent = loadHighName();
+    if (score) score.textContent = String(game.highScore).padStart(6, '0');
+    updateHud();
+  }
+
+  window.addEventListener('load', syncScores);
+  window.addEventListener('online', syncScores);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncScores(); });
+  setInterval(() => { if (!document.hidden && game.mode === 'ready' && Date.now() - lastSync >= 60000) syncScores(); }, 5000);
 
   function persistBoard() {
     memoryBoard = normalizeBoard(memoryBoard);
@@ -569,10 +649,12 @@ html.jays-transparent-borders select {
   function saveHighRecord(value, name) {
     const clean = Math.max(0, Math.floor(Number(value) || 0));
     if (clean <= 0 || !/^[A-Z0-9]{3}$/.test(name)) return;
-    const board = loadBoard().slice();
+    const board = loadLocalBoard().slice();
     board.push({ name, score: clean, wave: game.wave });
     memoryBoard = normalizeBoard(board);
     persistBoard();
+    queueScore({ name, score: clean, wave: game.wave });
+    syncScores();
   }
 
   function boardRowsHtml(limit = 10) {
@@ -1476,7 +1558,7 @@ html.jays-transparent-borders select {
   }
   if (window.jaysOptions.crt === true) window.jaysOptions.crt = 'arcade';
   if (!window.jaysCRTOrder.includes(window.jaysOptions.crt)) window.jaysOptions.crt = 'arcade';
-  window.jaysThemeOrder = ['blue', 'red', 'orange', 'yellow', 'darkgreen', 'pink', 'oldbrown', 'silver', 'smoke', 'reactive'];
+  window.jaysThemeOrder = ['blue', 'red', 'orange', 'yellow', 'darkgreen', 'pink', 'oldbrown', 'silver', 'smoke', 'oled', 'reactive'];
   if (!window.jaysThemeOrder.includes(window.jaysOptions.theme)) window.jaysOptions.theme = 'blue';
   window.jaysOptions.borders = window.jaysOptions.borders === true; // borders default to OFF
   window.jaysOptions.sound = window.jaysOptions.sound === 'broken' ? 'broken' : 'normal';
@@ -8331,11 +8413,85 @@ html.jays-transparent-borders select {
     banner.style.cssText = 'position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none;font-weight:900;letter-spacing:.18em;color:#ff2a3d;text-shadow:0 0 16px #c4001a,0 2px 0 #000;font-size:clamp(18px,4.6vw,30px);animation:demoBlink 1.2s steps(1) infinite;line-height:1.5';
     banner.innerHTML = 'DEMO MODE<br><span style="color:#9df5ff;text-shadow:0 0 12px #00bde8,0 2px 0 #000;font-size:.62em;letter-spacing:.14em">TOUCH SCREEN TO PLAY</span>';
     cover.appendChild(banner);
-    const swallow = e => { e.preventDefault(); e.stopPropagation(); if (demo.active) endDemo(); };
+    const swallow = e => { e.preventDefault(); e.stopPropagation(); demoRuns = 0; if (demo.active) endDemo(); };
     ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','click','contextmenu'].forEach(t =>
       cover.addEventListener(t, swallow, { passive: false }));
     document.body.appendChild(cover);
     demo.cover = cover;
+  }
+
+  // ---------------- Sleeping aliens ----------------
+  // After 3 demos in a row, a pile of aliens dozes at the bottom of the menu for 1 minute, then the rolling intro restarts.
+  const SLEEP_AFTER_DEMOS = 3, SLEEP_MS = 60000;
+  let demoRuns = 0, sleeper = null;
+
+  function drawSleeper(g, x, y, scale, tilt) {
+    g.save();
+    g.translate(x, y); g.rotate(tilt); g.scale(scale, scale);
+    g.fillStyle = '#63eaff';
+    for (const [a, b, w, h] of [[-15,-7,30,14],[-10,-11,20,4],[-20,-3,5,8],[15,-3,5,8],[-15,7,5,4],[10,7,5,4]]) g.fillRect(a, b, w, h);
+    g.fillStyle = '#10202c'; // closed eyes
+    g.fillRect(-9, -1, 6, 2); g.fillRect(3, -1, 6, 2);
+    g.restore();
+  }
+
+  function startSleep() {
+    demoRuns = 0;
+    window.jaysSleeping = true; // holds the rolling intro for the 1 minute pause
+    const pause = () => setTimeout(() => { window.jaysSleeping = false; window.jaysResetIdle?.(); demo.idleSince = performance.now(); window.playIntro?.(true); }, SLEEP_MS);
+    if (sleeper) { clearTimeout(sleeper.timer); sleeper.timer = pause(); return; }
+    const cv = document.createElement('canvas');
+    cv.id = 'sleeping-aliens';
+    cv.style.cssText = 'position:fixed;left:0;bottom:env(safe-area-inset-bottom,0px);width:100%;height:170px;pointer-events:none;z-index:100001;background:transparent;border:0;box-shadow:none;border-radius:0;margin:0;max-width:none;max-height:none';
+    document.body.appendChild(cv);
+    const g = cv.getContext('2d');
+    sleeper = { cv, raf: 0, timer: pause() };
+    const draw = now => {
+      if (!sleeper || sleeper.cv !== cv) return;
+      // Asleep until a press: shown on the main menu only, hidden while the intro, scores or demo are up.
+      const onMenu = !demo.active && (window.jaysMode ?? 'ready') === 'ready' && game.mode === 'ready' && !window.jaysIntroOn?.();
+      cv.style.display = onMenu ? '' : 'none';
+      if (!onMenu) { sleeper.raf = requestAnimationFrame(draw); return; }
+      const w = cv.clientWidth, h = cv.clientHeight, r = devicePixelRatio || 1, t = now / 1000;
+      if (cv.width !== Math.round(w * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+      g.setTransform(r, 0, 0, r, 0, 0);
+      g.clearRect(0, 0, w, h);
+      const s = Math.min(1.15, w / 340);
+      // Three untidy rows, each alien gently breathing.
+      [8, 6, 3].forEach((count, row) => {
+        for (let i = 0; i < count; i++) {
+          const n = row * 10 + i;
+          const x = w / 2 + (i - (count - 1) / 2) * 40 * s + Math.sin(n * 7) * 4;
+          const y = h - 13 * s - row * 17 * s + Math.sin(n * 3) * 2 + Math.sin(t * 1.6 + n) * 1.2;
+          drawSleeper(g, x, y, s, Math.sin(n * 5) * 0.3);
+        }
+      });
+      // Zzzzz drifting up from a few of the sleepers.
+      g.fillStyle = '#dff3ff';
+      g.textAlign = 'center';
+      [-105, -35, 45, 115].forEach((dx, k) => {
+        for (let j = 0; j < 5; j++) {
+          const p = (t * 0.28 + j / 5 + k * 0.13) % 1;
+          g.globalAlpha = Math.sin(p * Math.PI);
+          g.font = `900 ${9 + p * 14}px system-ui,sans-serif`;
+          g.fillText('Z', w / 2 + dx * s + Math.sin(p * 6 + k) * 8 + p * 16, h - 55 * s - p * 90);
+        }
+      });
+      g.globalAlpha = 1;
+      sleeper.raf = requestAnimationFrame(draw);
+    };
+    sleeper.raf = requestAnimationFrame(draw);
+  }
+
+  function wakeAliens() {
+    if (!sleeper) return;
+    clearTimeout(sleeper.timer);
+    cancelAnimationFrame(sleeper.raf);
+    sleeper.cv.remove();
+    sleeper = null;
+    window.jaysSleeping = false;
+    window.jaysResetIdle?.();
+    demo.idleSince = performance.now();
   }
 
   function startDemo() {
@@ -8347,7 +8503,7 @@ html.jays-transparent-borders select {
     stopMusic();
     buildDemoCover();
     demoNewGame();
-    demo.timer = setTimeout(() => endDemo(), DEMO_LENGTH_MS);
+    demo.timer = setTimeout(() => { endDemo(); if (++demoRuns >= SLEEP_AFTER_DEMOS) startSleep(); }, DEMO_LENGTH_MS);
   }
 
   function endDemo(e) {
@@ -8372,12 +8528,12 @@ html.jays-transparent-borders select {
   }
 
   ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'wheel'].forEach(type =>
-    window.addEventListener(type, e => { if (demo.active) endDemo(e); else demo.idleSince = performance.now(); }, { capture: true, passive: false }));
+    window.addEventListener(type, e => { wakeAliens(); demoRuns = 0; if (demo.active) endDemo(e); else demo.idleSince = performance.now(); }, { capture: true, passive: false }));
 
   setInterval(() => {
     if (demo.active) return;
     const jm = window.jaysMode ?? 'ready';
-    const eligible = !document.hidden && !game.held && game.mode === 'ready' && (jm === 'ready' || jm === 'hiscores');
+    const eligible = !window.jaysSleeping && !document.hidden && !game.held && game.mode === 'ready' && (jm === 'ready' || jm === 'hiscores');
     if (!eligible) { demo.idleSince = performance.now(); return; }
     if (performance.now() - demo.idleSince >= DEMO_IDLE_MS) startDemo();
   }, 500);
@@ -8466,7 +8622,7 @@ html.jays-transparent-borders select {
   ['pointerdown', 'keydown'].forEach(type => addEventListener(type, resetIdle, true));
   // Replay after 15 seconds of no input on the main menu.
   setInterval(() => {
-    if (c.isConnected || document.hidden || window.jaysHeld || !['ready'].includes(window.jaysMode ?? 'ready') || document.getElementById('hiscores')?.style.display === 'block') resetIdle();
+    if (c.isConnected || window.jaysSleeping || document.hidden || window.jaysHeld || !['ready'].includes(window.jaysMode ?? 'ready') || document.getElementById('hiscores')?.style.display === 'block') resetIdle();
     else if (performance.now() - idleSince >= 15000) playIntro(true);
   }, 250);
   c.addEventListener('click', () => { if (auto) endIntro(); });
@@ -8481,6 +8637,7 @@ html.jays-transparent-borders select {
   }
   window.playIntro = playIntro;
   window.jaysResetIdle = resetIdle;
+  window.jaysIntroOn = () => c.isConnected;
   window.jaysCancelIntro = () => { if (!c.isConnected) return; auto = false; removeEventListener('keydown', block, true); c.remove(); };
   function frame(now) {
     start ??= now;
@@ -8621,6 +8778,12 @@ html.jays-transparent-borders select {
   83%{color:#ffc0e8;border-color:#c870a8;background:#3a1630;box-shadow:0 0 8px rgba(200,110,170,.5)}
 }
 .opt-row button[data-opt="theme"].rx-phase{animation:rxPhase 14s ease-in-out infinite}
+/* OLED: switched-off Options buttons get a pale grey border so they still look like buttons. */
+html.jays-oled #options .opt-row button[aria-pressed="false"]{border:1px solid #9aa3ad !important}
+/* The high score table is shared online, so it cannot be reset from the game. */
+#hiscores #hiscores-reset{visibility:hidden !important}
+/* Theme button: OLED is black with a white border. */
+html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border:2px solid #fff !important;color:#fff !important;box-shadow:none !important}
 #hiscores-reset{display:block;margin:0 auto;background:#b3162b;border-color:#ff5c6e;color:#fff}
 #hiscores-reset.confirm{background:#5a3a00;border-color:#ffbd55;color:#ffe699}
 #hiscores-back{display:block;margin:0 auto}
@@ -9137,9 +9300,10 @@ html.jays-transparent-borders select {
         b.setAttribute('aria-label', 'screen ' + (labels[m] || 'NORMAL'));
       } else if (opt === 'theme') {
         const t = window.jaysOptions.theme || 'blue';
-        const labels = { blue: 'BLUE', red: 'RED', smoke: 'SMOKE', darkgreen: 'DARK GREEN', yellow: 'YELLOW', orange: 'ORANGE', pink: 'PINK', silver: 'SILVER', oldbrown: 'OLD BROWN', reactive: 'REACTIVE' };
+        const labels = { blue: 'BLUE', red: 'RED', smoke: 'SMOKE', oled: 'OLED', darkgreen: 'DARK GREEN', yellow: 'YELLOW', orange: 'ORANGE', pink: 'PINK', silver: 'SILVER', oldbrown: 'OLD BROWN', reactive: 'REACTIVE' };
         b.textContent = labels[t] || 'BLUE';
         b.classList.toggle('rx-phase', t === 'reactive');
+        b.classList.toggle('th-oled', t === 'oled');
         b.setAttribute('aria-pressed', 'true');
         b.setAttribute('aria-label', 'theme ' + (labels[t] || 'BLUE'));
       } else if (opt === 'swapRows') {
@@ -9559,10 +9723,51 @@ main > .hint{display:none}
 <script>
 /* Ask the server for the newest version on opening and on returning to the app; reload if it differs. */
 (() => {
+  // Hidden switch: hold the OPTIONS heading for 5 seconds to turn auto updates on or off.
+  const isOff = () => { try { return localStorage.getItem('jaysAutoUpdate') === 'off'; } catch { return false; } };
+  // Tell sw.js too, so reopening the game keeps the saved copy while updates are off.
+  const syncSw = async () => {
+    try {
+      const c = await caches.open('jays-settings');
+      if (isOff()) await c.put('./auto-updates-off', new Response('off'));
+      else await c.delete('./auto-updates-off');
+    } catch (e) {}
+  };
+  syncSw();
+  const title = document.querySelector('#options h2');
+  if (title) {
+    let hold = 0, hide = 0;
+    title.style.cssText += ';touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none';
+    const cancel = () => clearTimeout(hold);
+    const notify = text => {
+      let note = document.getElementById('update-note');
+      if (!note) {
+        note = document.createElement('div');
+        note.id = 'update-note';
+        note.setAttribute('role', 'status');
+        note.style.cssText = 'position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:2147483000;padding:16px 22px;background:#000;color:#fff;border:2px solid #fff;border-radius:10px;font:bold 16px monospace;white-space:nowrap;pointer-events:none';
+        document.body.appendChild(note);
+      }
+      note.textContent = text;
+      clearTimeout(hide);
+      hide = setTimeout(() => note.remove(), 2500);
+    };
+    title.addEventListener('pointerdown', () => {
+      cancel();
+      hold = setTimeout(() => {
+        const off = !isOff();
+        try { localStorage.setItem('jaysAutoUpdate', off ? 'off' : 'on'); }
+        catch { notify('COULD NOT SAVE SETTING'); return; }
+        syncSw().then(() => notify(off ? 'AUTO UPDATES: OFF' : 'AUTO UPDATES: ON'));
+      }, 5000);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => title.addEventListener(t, cancel));
+    title.addEventListener('contextmenu', e => e.preventDefault());
+  }
   if (!location.protocol.startsWith('http')) return;
   let busy = false;
   async function check() {
-    if (busy || document.hidden || !['ready', undefined].includes(window.jaysMode)) return;   // never during a game
+    if (isOff() || busy || document.hidden || !['ready', undefined].includes(window.jaysMode)) return;   // never during a game
     busy = true;
     try {
       const res = await fetch('index.html?check=' + Date.now(), { cache: 'no-store' });
