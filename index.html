@@ -5,8 +5,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.12 B";
+window.UPDATE_VERSION = "0.8.15 B";
 window.UPDATE_HISTORY = [
+  ["0.8.15 B", "Options spacing eased slightly so the tighter layout is less cramped."],
+  ["0.8.14 B", "Options screen spacing tightened so the extra CONTROLS button fits without scrolling."],
+  ["0.8.13 B", "Options screen: CONTROLS toggle under Flash to put the weapon or movement row on top."],
   ["0.8.12 B", "RESET GAME in the pause menu now asks for confirmation before restarting."],
   ["0.8.11 B", "Pause menu spacing balanced top-to-bottom; QUIT TO MENU now warns that it ends the current game."],
   ["0.8.10 B", "Weapon and movement buttons made a little larger and shifted down to sit more centred under the play area."],
@@ -1476,6 +1479,8 @@ html.jays-transparent-borders select {
   if (!window.jaysThemeOrder.includes(window.jaysOptions.theme)) window.jaysOptions.theme = 'blue';
   window.jaysOptions.borders = window.jaysOptions.borders === true; // borders default to OFF
   window.jaysOptions.sound = window.jaysOptions.sound === 'broken' ? 'broken' : 'normal';
+  // Control rows: true = movement/fire on top (rows-swapped), false = weapons on top. Default TOP.
+  window.jaysOptions.swapRows = window.jaysOptions.swapRows !== false;
   window.jaysTheme?.setBorders(window.jaysOptions.borders);
   window.jaysSpeechOrder = SPEECH_ORDER;
 
@@ -2413,6 +2418,7 @@ html.jays-transparent-borders select {
   function applyRowOrder() {
     document.querySelector('.touch')?.classList.toggle('rows-swapped', window.jaysOptions.swapRows !== false);
   }
+  window.jaysApplyRowOrder = applyRowOrder;
 
   // Unified pause / game menu (opened by the single MENU button, or by the P key).
   let quitEndArmed = false, quitEndTimer = 0;
@@ -8576,24 +8582,25 @@ html.jays-transparent-borders select {
 .opt-row button[aria-pressed="true"]{background:#087f9b;border-color:#5ceaff;color:#fff}
 .opt-row button[aria-pressed="false"]{color:#8daec2}
 #options-back,#options-reset{box-sizing:border-box;width:224px;max-width:100%;height:36px;white-space:nowrap}
-/* Keep RESET / RETURN spacing the same as the option rows (2 × row padding). */
-#options .opt-actions{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,3.2vh,32px);width:100%}
-#options-box{gap:12px}
+/* Keep RESET / RETURN spacing in line with the option rows. Moderately tight for 9 buttons. */
+#options .opt-actions{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,2vh,20px);width:100%}
+#options-box{gap:10px}
 #options-box{padding:12px 16px}
 #options .opt-panel{box-sizing:border-box;width:100%;max-width:440px;padding:8px 18px}
-#options .opt-row{justify-content:center;padding:4px 0}
+#options .opt-row{justify-content:center;padding:3px 0}
 #options .opt-row + .opt-row{border-top:0}
 #options .opt-row > span{display:none}
 #options .opt-row button[data-opt]{box-sizing:border-box;width:224px;max-width:100%;min-width:0;height:36px;padding:0 8px;font-size:13px;letter-spacing:.04em;white-space:nowrap}
 #options-reset{background:#7a0f1a;border-color:#ff4d5e;color:#ffd5d9}
 #options-reset.confirm{background:#b3121f;border-color:#ff8a94;color:#fff;font-size:12px}
-/* Options screen spread vertically (scales with screen height, like the HIGH SCORES screen). Shrink these later if more buttons are added. */
-#options-box{justify-content:space-evenly;gap:clamp(12px,3vh,32px);padding:clamp(14px,3.4vh,40px) 16px}
-#options h2{margin-bottom:clamp(0px,1vh,10px)}
+/* Options screen: a bit of vertical spread, reduced from the old large clamps so CONTROLS still fits. */
+#options-box{justify-content:space-evenly;gap:clamp(8px,2vh,20px);padding:clamp(10px,2.4vh,28px) 16px}
+#options h2{margin-bottom:clamp(0px,.8vh,8px)}
 /* Bottom gap under RETURN TO START SCREEN matches the gap above the header (plus any phone safe area). */
-#options-box{padding-bottom:calc(clamp(14px,3.4vh,40px) + env(safe-area-inset-bottom,0px))}
-#options .opt-panel{padding:clamp(8px,2vh,22px) 18px}
-#options .opt-row{padding:clamp(4px,1.6vh,16px) 0}
+#options-box{padding-bottom:calc(clamp(10px,2.4vh,28px) + env(safe-area-inset-bottom,0px))}
+#options .opt-panel{padding:clamp(6px,1.4vh,14px) 18px}
+#options .opt-row{padding:clamp(2px,1vh,10px) 0}
+#options-back,#options-reset{height:36px}
 #hiscores{position:fixed;inset:0;z-index:99990;background:#050b20;display:none;overflow:auto}
 #hiscores canvas{position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0;max-width:none;max-height:none;background:none;pointer-events:none}
 /* Match OPTIONS: full-height flex column with the same vertical spacing and header alignment. */
@@ -8666,6 +8673,7 @@ html.jays-transparent-borders select {
 <div class="opt-row"><span>SOUND</span><button type="button" data-opt="sound">NORMAL</button></div>
 <div class="opt-row"><span>RUMBLE</span><button type="button" data-opt="rumble">ON</button></div>
 <div class="opt-row"><span>FLASHLIGHT</span><button type="button" data-opt="flashlight">FLASH: ON</button></div>
+<div class="opt-row"><span>CONTROLS</span><button type="button" data-opt="swapRows">CONTROLS: TOP ROW</button></div>
 </div>
 <div class="opt-actions">
 <button class="primary" id="options-reset" type="button">RESET TO DEFAULTS</button>
@@ -9140,13 +9148,18 @@ html.jays-transparent-borders select {
         b.classList.toggle('rx-phase', t === 'reactive');
         b.setAttribute('aria-pressed', 'true');
         b.setAttribute('aria-label', 'theme ' + (labels[t] || 'BLUE'));
+      } else if (opt === 'swapRows') {
+        const top = window.jaysOptions.swapRows !== false;
+        b.textContent = top ? 'TOP ROW' : 'BOTTOM ROW';
+        b.setAttribute('aria-pressed', 'true');
+        b.setAttribute('aria-label', 'controls ' + (top ? 'top row' : 'bottom row'));
       } else {
         const on = opt === 'borders' ? window.jaysOptions.borders === true : window.jaysOptions[opt] !== false;
         b.textContent = opt === 'flashlight' ? (on ? 'FLASH: ON' : 'FLASH: OFF') : (on ? 'ON' : 'OFF');
         b.setAttribute('aria-pressed', String(on));
         b.setAttribute('aria-label', opt + (on ? ' on' : ' off'));
       }
-      const lbl = { theme: 'THEME', borders: 'BORDERS', crt: 'SCREEN', music: 'MUSIC', speech: 'SPEECH', sound: 'SOUND', rumble: 'RUMBLE' }[opt];
+      const lbl = { theme: 'THEME', borders: 'BORDERS', crt: 'SCREEN', music: 'MUSIC', speech: 'SPEECH', sound: 'SOUND', rumble: 'RUMBLE', swapRows: 'CONTROLS' }[opt];
       if (lbl) b.textContent = lbl + ': ' + b.textContent;
     });
   }
@@ -9161,7 +9174,8 @@ html.jays-transparent-borders select {
   function doReset() {
     const defs = { theme: 'blue', borders: false, crt: 'arcade', music: true, speech: 'medium', sound: 'normal', rumble: true };
     window.jaysOptions.swapRows = true; // controls back on the top row (saved by the calls below)
-    document.querySelector('.touch')?.classList.add('rows-swapped');
+    try { localStorage.setItem('jaysOptions', JSON.stringify(window.jaysOptions)); } catch {}
+    window.jaysApplyRowOrder?.();
     Object.keys(defs).forEach(k => window.jaysSetOption(k, defs[k]));
     refresh();
   }
@@ -9224,6 +9238,10 @@ html.jays-transparent-borders select {
         if (next) window.jaysFlashAsk(refresh);
         else window.jaysSetOption('flashlight', false).then(refresh);
         return;
+      } else if (opt === 'swapRows') {
+        window.jaysOptions.swapRows = window.jaysOptions.swapRows === false;
+        try { localStorage.setItem('jaysOptions', JSON.stringify(window.jaysOptions)); } catch {}
+        window.jaysApplyRowOrder?.();
       } else {
         window.jaysSetOption(opt, opt === 'borders' ? window.jaysOptions.borders !== true : window.jaysOptions[opt] === false);
       }
