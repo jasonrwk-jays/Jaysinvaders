@@ -5,8 +5,9 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.18 B";
+window.UPDATE_VERSION = "0.8.19 B";
 window.UPDATE_HISTORY = [
+  ["0.8.19 B", "High Scores screen: return button moved to the centre of the space under the table."],
   ["0.8.18 B", "High scores are now shared online with all players. Added a sleeping alien scene and a hidden auto update switch."],
   ["0.8.17 B", "New OLED theme in Options: pure black backgrounds."],
   ["0.8.16 B", "Turning RUMBLE on shows a note that phone vibration must be enabled in system settings."],
@@ -8782,6 +8783,8 @@ html.jays-transparent-borders select {
 html.jays-oled #options .opt-row button[aria-pressed="false"]{border:1px solid #9aa3ad !important}
 /* The high score table is shared online, so it cannot be reset from the game. */
 #hiscores #hiscores-reset{visibility:hidden !important}
+/* Return button sits in the middle of the space the two buttons used to fill. */
+#hiscores #hiscores-back{position:relative;top:calc(-18px - clamp(8px,3.2vh,32px) / 2)}
 /* Theme button: OLED is black with a white border. */
 html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border:2px solid #fff !important;color:#fff !important;box-shadow:none !important}
 #hiscores-reset{display:block;margin:0 auto;background:#b3162b;border-color:#ff5c6e;color:#fff}
