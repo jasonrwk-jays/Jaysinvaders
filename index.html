@@ -9730,3 +9730,13 @@ main>div[style*="relative"] .touch-row{gap:12px}
   fitPlay();
 })();
 </script>
+
+<style id="pause-menu-button-gap-centred">
+/* Keep PAUSE + MENU in the space between the playfield and the touch controls. */
+main>div[style*="relative"]>.toolbar{
+  order:1;
+  margin:clamp(18px,3.5vh,38px) 0 clamp(18px,3.5vh,38px);
+  align-self:center;
+}
+main>div[style*="relative"]>.touch{order:2}
+</style>
