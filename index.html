@@ -539,9 +539,17 @@ html.jays-transparent-borders select {
   // ---------------- Shared online high score table (Firebase Realtime Database) ----------------
   const DB_URL = 'https://jaysinvaders-default-rtdb.firebaseio.com';
   const SHARED_KEY = 'jaysSharedBoard', QUEUE_KEY = 'jaysScoreQueue', SEEDED_KEY = 'jaysScoresSent';
+  const SYNC_STATUS_KEY = 'jaysScoreSyncStatus';
   const readJson = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   let syncing = false, syncAgain = false, lastSync = 0;
+  let scoreSyncStatus = { ok: false, message: 'Not synced yet', pending: 0, time: 0 };
+  function setScoreSyncStatus(ok, message) {
+    scoreSyncStatus = { ok, message, pending: (readJson(QUEUE_KEY) || []).length, time: Date.now() };
+    writeJson(SYNC_STATUS_KEY, scoreSyncStatus);
+    window.jaysScoreSyncStatus = scoreSyncStatus;
+    if (!ok) console.warn('[Jays Invaders] Online high-score sync:', message, 'Pending:', scoreSyncStatus.pending);
+  }
 
   // Shared table (plus any scores still waiting to be sent). Before the first download, this phone's own table.
   function loadBoard() {
@@ -552,41 +560,71 @@ html.jays-transparent-borders select {
   }
 
   function queueScore(row) {
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    writeJson(QUEUE_KEY, (readJson(QUEUE_KEY) || []).concat({ id, name: row.name, score: row.score, wave: row.wave || 0 }).slice(-20));
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const queue = readJson(QUEUE_KEY) || [];
+    queue.push({ id, name: row.name, score: row.score, wave: row.wave || 0 });
+    writeJson(QUEUE_KEY, queue.slice(-100));
   }
 
-  const request = (path, options) => {
+  const request = async (path, options = {}) => {
     const stop = new AbortController();
-    setTimeout(() => stop.abort(), 8000);
-    return fetch(DB_URL + path, { cache: 'no-store', signal: stop.signal, ...options });
+    const timer = setTimeout(() => stop.abort(), 10000);
+    try {
+      return await fetch(DB_URL + path, {
+        cache: 'no-store', signal: stop.signal, ...options,
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+      });
+    } finally { clearTimeout(timer); }
   };
 
   async function syncScores() {
     if (syncing) { syncAgain = true; return; }
     syncing = true;
     lastSync = Date.now();
+    let failure = '';
     try {
-      // Once per phone: send the scores already saved here.
+      // Queue this phone's existing local records once; failed uploads remain queued.
       if (!readJson(SEEDED_KEY)) {
         loadLocalBoard().filter(r => /^[A-Z0-9]{3}$/.test(r.name)).forEach(queueScore);
         writeJson(SEEDED_KEY, true);
       }
       for (const row of readJson(QUEUE_KEY) || []) {
-        const path = '/scores/' + row.id + '.json';
-        let sent = (await request(path, { method: 'PUT', body: JSON.stringify({ name: row.name, score: row.score, wave: row.wave }) })).ok;
-        if (!sent) { const there = await request(path); sent = there.ok && (await there.json()) !== null; }
-        if (sent) writeJson(QUEUE_KEY, (readJson(QUEUE_KEY) || []).filter(r => r.id !== row.id));
+        const path = '/scores/' + encodeURIComponent(row.id) + '.json';
+        const payload = { name: row.name, score: Number(row.score), wave: Number(row.wave) || 0 };
+        const put = await request(path, { method: 'PUT', body: JSON.stringify(payload) });
+        if (put.ok) {
+          writeJson(QUEUE_KEY, (readJson(QUEUE_KEY) || []).filter(r => r.id !== row.id));
+          continue;
+        }
+        const detail = await put.text().catch(() => '');
+        // If an earlier attempt reached Firebase, verify that the exact record exists.
+        const check = await request(path);
+        if (check.ok) {
+          const existing = await check.json();
+          if (existing && existing.name === payload.name && Number(existing.score) === payload.score && Number(existing.wave) === payload.wave) {
+            writeJson(QUEUE_KEY, (readJson(QUEUE_KEY) || []).filter(r => r.id !== row.id));
+            continue;
+          }
+        }
+        failure = 'Firebase rejected score upload (' + put.status + ')' + (detail ? ': ' + detail.slice(0, 240) : '');
+        break;
       }
       const res = await request('/scores.json?orderBy=%22score%22&limitToLast=10');
-      if (res.ok) {
-        const data = await res.json();
-        writeJson(SHARED_KEY, Object.entries(data || {}).map(([id, r]) => ({ id, name: r.name, score: r.score, wave: r.wave })));
-        showScores();
+      if (!res.ok) {
+        const detail = await res.text().catch(() => '');
+        throw new Error('Firebase score download failed (' + res.status + ')' + (detail ? ': ' + detail.slice(0, 240) : ''));
       }
-    } catch {}   // offline: keep the saved table and try again later
-    syncing = false;
-    if (syncAgain) { syncAgain = false; syncScores(); }
+      const data = await res.json();
+      writeJson(SHARED_KEY, Object.entries(data || {}).map(([id, r]) => ({ id, name: r.name, score: r.score, wave: r.wave })));
+      showScores();
+      if (failure) setScoreSyncStatus(false, failure);
+      else setScoreSyncStatus(true, 'Scores synced successfully');
+    } catch (err) {
+      setScoreSyncStatus(false, err?.message || String(err));
+    } finally {
+      syncing = false;
+      if (syncAgain) { syncAgain = false; syncScores(); }
+    }
   }
 
   function showScores() {
