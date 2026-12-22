@@ -9642,6 +9642,14 @@ main>div[style*="relative"] .touch-row{gap:12px}
   main>div[style*="relative"]{margin-top:12px;margin-bottom:0}
 }
 </style>
+<style id="folded-header">
+/* Folded / narrow screens only: push the top stats header further down. */
+@media (max-width: 599px) {
+  main > header {
+    margin-top: 40px;
+  }
+}
+</style>
 <script>
 /* Sit the play area halfway between the header and the buttons. Only the play area moves. */
 (() => {
