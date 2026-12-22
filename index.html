@@ -278,7 +278,7 @@ button,button *{pointer-events:auto;-webkit-user-modify:read-only}
 .toolbar{flex-direction:row;justify-content:center;gap:10px;flex-wrap:wrap}
 .toolbar button{min-width:88px}
 /* Single play-screen MENU button: centred, slightly smaller than the weapon/control row. */
-.toolbar #menu-btn{box-sizing:border-box;width:min(200px,56%);min-width:0;height:30px;min-height:0;margin:0;padding:0 10px;font-size:12px;letter-spacing:.06em;white-space:nowrap}
+.toolbar #menu-btn{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;box-sizing:border-box;width:min(200px,56%);min-width:0;height:30px;min-height:0;margin:0;padding:0 10px;font-size:12px;letter-spacing:.06em;white-space:nowrap}
 main > .hint{visibility:hidden}
 .touch-row{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 /* Pause-menu row swap: weapons move to the bottom, movement and fire to the top. */
@@ -350,7 +350,7 @@ html.jays-transparent-borders select {
   </div>
 </div>
 </div>
-<div class="hint">On phones and tablets, use the on-screen controls. Hold EMP, SHIELD, AD or PAUSE + MENU for 0.7 seconds to activate. When FIRE flashes red and blue, hold it for 0.5 seconds to fire the laser. Sound starts after you press Start.</div>
+<div class="hint">On phones and tablets, use the on-screen controls. Hold EMP, SHIELD or AD for 0.7 seconds to activate. Tap PAUSE + MENU once to open the pause menu. When FIRE flashes red and blue, hold it for 0.5 seconds to fire the laser. Sound starts after you press Start.</div>
 </main>
 <script>
 (() => {
@@ -421,7 +421,7 @@ html.jays-transparent-borders select {
     abductReturnDuration: 1.2,
     rebuildDuration: 4.2,
     rebuildPerHouse: 0.9,
-    gameOverReturnDelay: 7,
+    gameOverReturnDelay: 10,
     dodgeChanceBase: 0.22,
     dodgeChancePerWave: 0.03,
     dodgeChanceMax: 0.5,
@@ -1617,7 +1617,7 @@ html.jays-transparent-borders select {
     // been prepared from the opening menu (or by enabling FLASH in Options).
     if (!phoneTorch.track || phoneTorch.track.readyState !== 'live') return;
     const patterns = {
-      hit: [90, 90],
+      hit: [180],
       death: [180, 100, 180, 100, 320],
       emp: [65, 65, 65, 65, 150],
       shield: [260],
@@ -8094,31 +8094,8 @@ html.jays-transparent-borders select {
   bindHoldActivate('shield-btn', activateFullShield);
   bindHoldActivate('airdrop-btn', activateAirdrop);
 
-  // MENU uses the same 0.7s hold as the weapon buttons.
-  (() => {
-    const btn = $('menu-btn');
-    if (!btn) return;
-    let timer = 0, label = '';
-    const cancel = () => {
-      if (!timer) return;
-      clearTimeout(timer);
-      timer = 0;
-      btn.textContent = label;
-    };
-    btn.addEventListener('pointerdown', event => {
-      if (btn.disabled || !['playing', 'paused', 'dying'].includes(game.mode)) return;
-      event.preventDefault();
-      cancel();
-      label = btn.textContent;
-      btn.textContent = 'HOLD…';
-      try { btn.setPointerCapture(event.pointerId); } catch {}
-      timer = setTimeout(() => { cancel(); btn.click(); }, 700);
-    });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => btn.addEventListener(type, cancel));
-    btn.addEventListener('contextmenu', event => event.preventDefault());
-    // A finger tap makes its own click: swallow it, so only the finished hold gets through.
-    btn.addEventListener('click', event => { if (event.detail) event.stopImmediatePropagation(); }, true);
-  })();
+  // PAUSE + MENU activates immediately on a normal tap; no hold timer.
+
 
   document.querySelectorAll('button').forEach(btn => {
     btn.setAttribute('contenteditable', 'false');
@@ -8237,13 +8214,29 @@ html.jays-transparent-borders select {
 
   applyRowOrder();
 
-  // Single MENU button: pause and open the unified options panel.
-  $('menu-btn')?.addEventListener('click', () => {
-    if (game.mode === 'playing') setMode('paused');
-    else if (game.mode === 'paused') showPauseView();
-    else if (game.mode === 'dying') {
+  // PAUSE + MENU is an immediate tap control: act on pointerdown, never wait for a hold timer.
+  const menuButton = $('menu-btn');
+  const openPauseMenu = () => {
+    if (game.mode === 'playing') {
+      setMode('paused');
+      showPauseView();
+    } else if (game.mode === 'paused') {
+      showPauseView();
+    } else if (game.mode === 'dying') {
       game.held = 'dying';
       setMode('ready');
+    }
+  };
+  menuButton?.addEventListener('pointerdown', event => {
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openPauseMenu();
+  });
+  menuButton?.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openPauseMenu();
     }
   });
 
