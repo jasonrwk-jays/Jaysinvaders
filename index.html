@@ -5,8 +5,12 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.8 B";
+window.UPDATE_VERSION = "0.8.12 B";
 window.UPDATE_HISTORY = [
+  ["0.8.12 B", "RESET GAME in the pause menu now asks for confirmation before restarting."],
+  ["0.8.11 B", "Pause menu spacing balanced top-to-bottom; QUIT TO MENU now warns that it ends the current game."],
+  ["0.8.10 B", "Weapon and movement buttons made a little larger and shifted down to sit more centred under the play area."],
+  ["0.8.9 B", "Play-screen RESET, PAUSE and MENU merged into one smaller PAUSE + MENU button above the controls, with return to main menu (CONTINUE)."],
   ["0.8.8 B", "Flying aliens now steer clear of the arc shield, and abductors give up when it rises."],
   ["0.8.7 B", "High score stars nudged left, between the O and P of TOP 10."],
   ["0.8.6 B", "High score stars lined up under the TOP 10 heading."],
@@ -218,6 +222,18 @@ h1{font-size:clamp(20px,3.4vw,32px);letter-spacing:.08em;margin:0;line-height:1.
 canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;background:#050b20;border:1px solid #22516f;border-radius:12px;touch-action:none}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(8,12,28,0.55);border-radius:12px;padding:20px;z-index:2;backdrop-filter:blur(1px);overflow:auto}
 .overlay.menu-field{background:rgba(6,10,24,0.28)}
+/* Pause menu: stretch content so top and bottom margins match (equal space above title and below buttons). */
+.overlay:not(.menu-field):not(.home):not(.entry-mode){align-content:stretch;place-items:stretch center;padding:clamp(12px,3vh,28px) 16px}
+.overlay:not(.menu-field):not(.home):not(.entry-mode)>.pause-panel{
+  box-sizing:border-box;width:100%;max-width:420px;min-height:100%;margin:0 auto;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;
+  gap:clamp(10px,2.2vh,18px);text-align:center}
+.overlay .pause-head{display:flex;flex-direction:column;align-items:center;gap:10px}
+.overlay .pause-sub{font-weight:800;letter-spacing:.08em;margin:0;color:#f0c8cf}
+.overlay .pause-choices{display:flex;flex-direction:column;gap:12px;align-items:center;width:100%}
+.overlay .pause-choices button{box-sizing:border-box;width:min(260px,100%);min-width:0}
+.overlay .pause-choices button.confirm{background:#5a3a00;border-color:#ffbd55;color:#ffe699}
+
 .overlay h2{font-size:clamp(25px,5vw,44px);margin:0;color:#ff4d5e;letter-spacing:.08em;text-shadow:0 0 18px #e0102a}.overlay .reset-screen-title{font-size:clamp(25px,5vw,44px);font-weight:700;line-height:normal;margin:0}.overlay p{color:#f0c8cf}
 .overlay button{border-color:#a8313f;background:#4a0f19;color:#ffdce0}
 .overlay button.primary{background:#b3162b;border-color:#ff5c6e;color:white}
@@ -257,8 +273,12 @@ button,button *{pointer-events:auto;-webkit-user-modify:read-only}
 .toolbar,.touch{display:flex;visibility:hidden;flex-direction:column;align-items:center;gap:8px;margin-top:8px;flex-shrink:0}
 .toolbar{flex-direction:row;justify-content:center;gap:10px;flex-wrap:wrap}
 .toolbar button{min-width:88px}
+/* Single play-screen MENU button: centred, slightly smaller than the weapon/control row. */
+.toolbar #menu-btn{box-sizing:border-box;width:min(200px,56%);min-width:0;height:30px;min-height:0;margin:0;padding:0 10px;font-size:12px;letter-spacing:.06em;white-space:nowrap}
 main > .hint{visibility:hidden}
 .touch-row{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+/* Pause-menu row swap: weapons move to the bottom, movement and fire to the top. */
+.touch.rows-swapped>.tactical{order:2}
 .touch-row.tactical{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:520px}
 .touch-row.tactical button{box-sizing:border-box;width:100%;min-width:0;height:40px;font-size:14px;padding:0 4px;letter-spacing:.04em;white-space:nowrap;text-align:center}
 .touch-row.tactical button.armed{background:#fff;color:#111;border-color:#fff;box-shadow:0 0 14px #fff}
@@ -306,14 +326,12 @@ html.jays-transparent-borders select {
 </head>
 <body><main>
 <header><h1>JAYS INVADERS <span style="color:#ff3b4f;text-shadow:0 0 18px #c4001a">ADVANCED</span></h1><div class="stats"><span>SCORE <b id="score">000000</b></span><span>HI-SCORE <b id="hiscore">000000</b></span><span>WAVE <b id="wave">01</b></span><span>SHIELD LEVEL <b id="lives"><span class="shields shield-green"><span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span><span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span><span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span></span></b></span><span>CIVILIANS <b id="civs">10</b></span></div></header>
-<div class="stage"><canvas id="game" width="900" height="930" role="img" aria-label="Jays Invaders Advanced game area"></canvas>
+<div class="stage"><canvas id="game" width="900" height="970" role="img" aria-label="Jays Invaders Advanced game area"></canvas>
 <div class="overlay menu-field" id="overlay"><div><h2>DEFEND EARTH</h2><p>Destroy the Alien fleets. Watch for Kamikazes and Agressive waves. Aliens shift formation and dodge your shots. Use power cores and air drops. POWER CORE RECHARGES EMP and SHIELD.</p><div class="hs-menu">HI-SCORE <b class="hs-name">---</b><b>000000</b></div><button class="primary" id="start" type="button">▶ START GAME</button></div></div></div>
 <div style="position:relative;flex-shrink:0">
 <div id="guide"></div>
 <div class="toolbar">
-  <button id="reset" type="button" contenteditable="false">↻ RESET</button>
-  <button id="pause" type="button" contenteditable="false">Ⅱ PAUSE</button>
-  <button id="quit" type="button" contenteditable="false">✕ MENU</button>
+  <button id="menu-btn" type="button" contenteditable="false" aria-label="Pause and open game menu">Ⅱ PAUSE + MENU</button>
 </div>
 <div class="touch">
   <div class="touch-row tactical">
@@ -328,7 +346,7 @@ html.jays-transparent-borders select {
   </div>
 </div>
 </div>
-<div class="hint">On phones and tablets, use the on-screen controls. Hold EMP, SHIELD or AD for 0.7 seconds to activate. When FIRE flashes red and blue, hold it for 0.5 seconds to fire the laser. Sound starts after you press Start.</div>
+<div class="hint">On phones and tablets, use the on-screen controls. Hold EMP, SHIELD, AD or PAUSE + MENU for 0.7 seconds to activate. When FIRE flashes red and blue, hold it for 0.5 seconds to fire the laser. Sound starts after you press Start.</div>
 </main>
 <script>
 (() => {
@@ -394,7 +412,7 @@ html.jays-transparent-borders select {
     abductIntervalMax: 32,
     abductDiveDuration: 1.6,
     abductBeamDuration: 2.9,
-    abductHoverY: 690,
+    abductHoverY: 730,
     abductRiseSpeed: 110,
     abductReturnDuration: 1.2,
     rebuildDuration: 4.2,
@@ -1716,6 +1734,8 @@ html.jays-transparent-borders select {
     const showControls = nextMode === 'playing' || nextMode === 'paused' || nextMode === 'dying';
     const toolbar = document.querySelector('.toolbar');
     const touch = document.querySelector('.touch');
+    const menuBtn = document.getElementById('menu-btn');
+    if (menuBtn) menuBtn.style.visibility = nextMode === 'paused' ? 'hidden' : '';
     const bottomHint = document.querySelector('main > .hint');
     if (toolbar) toolbar.style.visibility = showControls ? 'visible' : 'hidden';
     if (touch) touch.style.visibility = showControls ? 'visible' : 'hidden';
@@ -1991,7 +2011,7 @@ html.jays-transparent-borders select {
   }
 
   function createBarriers() {
-    const barrierTop = 555;
+    const barrierTop = 595;
     entities.barriers = [145, 350, 550, 755].map(x => ({
       x,
       top: barrierTop,
@@ -2050,7 +2070,7 @@ html.jays-transparent-borders select {
     game.shieldUsed = false;
     game.tacticalNoteTimer = 0;
     game.tacticalNoteText = '';
-    entities.ship = { x: WIDTH / 2, y: 688, destroyed: false };
+    entities.ship = { x: WIDTH / 2, y: 728, destroyed: false };
     game.airdropsUsed = 0;
     airdropQueued = false;
     entities.plane = null;
@@ -2389,18 +2409,36 @@ html.jays-transparent-borders select {
     if (game.mode === 'paused') setMode('playing');
   }
 
-  // Pause screen: press PAUSE again to resume, or QUIT (with an "are you sure") back to the main menu.
+  // Saved choice of which control row sits on top.
+  function applyRowOrder() {
+    document.querySelector('.touch')?.classList.toggle('rows-swapped', window.jaysOptions.swapRows !== false);
+  }
+
+  // Unified pause / game menu (opened by the single MENU button, or by the P key).
+  let quitEndArmed = false, quitEndTimer = 0;
+  let resetArmed = false, resetArmTimer = 0;
+  function disarmQuitEnd() {
+    quitEndArmed = false;
+    clearTimeout(quitEndTimer);
+    const b = document.getElementById('choice-end');
+    if (b) { b.textContent = '✕ QUIT TO MENU'; b.classList.remove('confirm'); }
+  }
+  function disarmResetChoice() {
+    resetArmed = false;
+    clearTimeout(resetArmTimer);
+    const b = document.getElementById('choice-reset');
+    if (b) { b.textContent = '↻ RESET GAME'; b.classList.remove('confirm'); }
+  }
   function showPauseView() {
     const overlay = $('overlay');
     if (!overlay) return;
-    overlay.innerHTML = '<div><h2>PAUSED</h2><p style="font-weight:800;letter-spacing:.1em">PRESS PAUSE TO RESUME</p></div>';
-  }
-
-  // RESET button: pause the game and offer RESET or QUIT TO MAIN MENU.
-  function showResetChoice() {
-    const overlay = $('overlay');
-    if (!overlay) return;
-    overlay.innerHTML = '<div><h2>RESET?</h2><p style="font-weight:800;letter-spacing:.08em">CHOOSE AN OPTION, OR PRESS PAUSE TO RESUME</p><div style="display:flex;flex-direction:column;gap:12px;align-items:center"><button class="primary" id="choice-reset" type="button">↻ RESET GAME</button><button class="primary" id="choice-quit" type="button">✕ QUIT TO MAIN MENU</button></div></div>';
+    quitEndArmed = false;
+    clearTimeout(quitEndTimer);
+    resetArmed = false;
+    clearTimeout(resetArmTimer);
+    // Full-height column so space above the title matches space below the last button
+    // (same even spacing used on OPTIONS / HIGH SCORES).
+    overlay.innerHTML = '<div class="pause-panel"><div class="pause-head"><h2>PAUSED</h2><p class="pause-sub">CHOOSE AN OPTION</p></div><div class="pause-choices"><button class="primary" id="choice-resume" type="button">Ⅱ RESUME</button><button class="primary" id="choice-reset" type="button">↻ RESET GAME</button><button class="primary" id="choice-quit" type="button">↩ RETURN TO MAIN MENU</button><button class="primary" id="choice-end" type="button">✕ QUIT TO MENU</button><button class="primary" id="choice-rows" type="button">⇅ CONTROLS: ' + (window.jaysOptions.swapRows !== false ? 'TOP ROW' : 'BOTTOM ROW') + '</button></div></div>';
   }
 
   function finishGame() {
@@ -3129,7 +3167,7 @@ html.jays-transparent-borders select {
     }
 
     if (game.empStun > 0) return;
-    if (mother.state === 'leave' || mother.state === 'cross' || mother.state === 'return') return;
+    if (mother.state === 'leave' || mother.state === 'cross' || mother.state === 'attack' || mother.state === 'return') return;
 
     // Edge + drop logic. Bigger column gaps + perspective/morph/split can make
     // the fleet wider than the playfield. Without guards the edge test stays
@@ -4354,11 +4392,13 @@ html.jays-transparent-borders select {
       }
       if ((ms.dir > 0 && ms.x > WIDTH + 160) || (ms.dir < 0 && ms.x < -160)) {
         m.ship = null;
-        m.state = 'return';
+        m.state = 'attack';
         m.t = 0;
-        for (const a of away) { a.mox0 = a.renderX; a.moy0 = a.renderY; }
+        m.atk = { dir: ms.dir, next: 3.5, hits: [], zoomed: false };
         swoopSound();
       }
+    } else if (m.state === 'attack') {
+      updateMotherAttack(dt, away);
     } else if (m.state === 'return') {
       const p = Math.min(1, m.t / CONFIG.mothershipReturnDuration);
       const e = 1 - (1 - p) * (1 - p);
@@ -4478,6 +4518,11 @@ html.jays-transparent-borders select {
     ctx.save();
     ctx.translate(ms.x, ms.y);
     windRock();
+    drawMotherHull(time);
+    ctx.restore();
+  }
+
+  function drawMotherHull(time) {
     ctx.shadowBlur = 10;
     ctx.shadowColor = '#3a4a66';
     ctx.fillStyle = '#334259';
@@ -4498,6 +4543,125 @@ html.jays-transparent-borders select {
     ctx.shadowColor = '#c04050';
     ctx.fillStyle = '#d6606c';
     ctx.fillRect(-9, 24, 18, 8);
+  }
+
+  // TEST: fly into the distance, zoom in and fire at the screen (visual only)
+  function updateMotherAttack(dt, away) {
+    const m = mother, k = m.atk;
+    if (!k.zoomed && m.t >= 2.1) {
+      k.zoomed = true;
+      if (effectAllowed()) { playTone(55, 1.3, 'sawtooth', 0.09, 220); playNoise(1.2, 0.08, 600); }
+    }
+    if (m.t >= k.next && m.t < 6.0) {
+      k.next = m.t + 0.22;
+      const side = k.hits.length % 2 ? 1 : -1;
+      k.hits.push({ at: m.t, side,
+        x: WIDTH * (0.5 + side * (0.08 + Math.random() * 0.36)),
+        y: HEIGHT * (0.15 + Math.random() * 0.75), flew: false });
+      if (effectAllowed()) playTone(900, 0.18, 'sawtooth', 0.05, 90);
+    }
+    for (const h of k.hits) {
+      if (h.flew || m.t - h.at < 0.3) continue;
+      h.flew = true;
+      rushShake(12, 0.28);
+      rushVibrate(45);
+      if (effectAllowed()) playNoise(0.25, 0.12, 1400);
+    }
+    if (m.t >= 7.4) {
+      m.atk = null;
+      m.state = 'return';
+      m.t = 0;
+      for (const a of away) { a.mox0 = a.renderX; a.moy0 = a.renderY; }
+      swoopSound();
+    }
+  }
+
+  function drawMotherAttack(time) {
+    const m = mother, k = m.atk;
+    if (m.state !== 'attack' || !k) return;
+    const t = m.t;
+    const ease = p => { p = Math.max(0, Math.min(1, p)); return p * p * (3 - 2 * p); };
+    const mix = (a, b, p) => a + (b - a) * p;
+    const big = WIDTH * 0.85 / 210;
+    const farY = HEIGHT * 0.16, nearY = HEIGHT * 0.36;
+    let x = WIDTH / 2, y = farY, sc = 0.12;
+    if (t < 1.7) {            // fly away into the background
+      const p = ease(t / 1.7);
+      x = mix(k.dir > 0 ? WIDTH + 150 : -150, WIDTH / 2, p);
+      y = mix(92, farY, p);
+      sc = mix(1, 0.12, p);
+    } else if (t >= 2.1 && t < 3.4) {   // zoom forward
+      const p = Math.pow((t - 2.1) / 1.3, 3);
+      y = mix(farY, nearY, p);
+      sc = mix(0.12, big, p);
+    } else if (t >= 3.4) {    // loom, then climb over the top
+      const out = ease((t - 6.3) / 1.1);
+      x += Math.sin(t * 2.3) * 14 * (1 - out);
+      y = mix(nearY + Math.sin(t * 3.1) * 8, -SKY - 260, out);
+      sc = big * (1 + out * 0.5);
+    }
+    ctx.save();
+    const dim = 0.55 * ease(t / 1.2) * (1 - ease((t - 6.6) / 0.8));
+    ctx.fillStyle = `rgba(0, 2, 12, ${dim})`;
+    ctx.fillRect(-20, -SKY - 20, WIDTH + 40, HEIGHT + SKY + 40);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    drawMotherHull(time);
+    ctx.restore();
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    if (t > 2.9 && t < 6.1) {   // gun ports charging
+      const r = (10 + 5 * Math.sin(time / 40)) * sc / big * 2;
+      ctx.fillStyle = 'rgba(255, 70, 90, .7)';
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(x + side * 60 * sc, y + 10 * sc, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    for (const h of k.hits) {
+      const age = t - h.at;
+      const x0 = x + h.side * 60 * sc, y0 = y + 10 * sc;
+      if (age < 0.3) {          // bolt rushing at the viewer
+        const p = Math.pow(age / 0.3, 2), q = p * 0.6;
+        ctx.strokeStyle = '#ff3b5c';
+        ctx.lineWidth = 3 + 30 * p;
+        ctx.beginPath();
+        ctx.moveTo(mix(x0, h.x, q), mix(y0, h.y, q));
+        ctx.lineTo(mix(x0, h.x, p), mix(y0, h.y, p));
+        ctx.stroke();
+        ctx.fillStyle = '#ffe6ea';
+        ctx.beginPath();
+        ctx.arc(mix(x0, h.x, p), mix(y0, h.y, p), 3 + 24 * p, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (age < 1.1) {   // splash on the glass
+        const p = (age - 0.3) / 0.8, fade = 1 - p;
+        const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 40 + 90 * p);
+        g.addColorStop(0, `rgba(255, 240, 230, ${fade})`);
+        g.addColorStop(0.35, `rgba(255, 90, 60, ${0.8 * fade})`);
+        g.addColorStop(1, 'rgba(255, 0, 40, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 40 + 90 * p, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 190, 170, ${fade})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 0; i < 9; i++) {
+          const an = i * 0.7 + h.x, r0 = 14 + 40 * p, r1 = r0 + 26 + (i % 3) * 18;
+          ctx.moveTo(h.x + Math.cos(an) * r0, h.y + Math.sin(an) * r0);
+          ctx.lineTo(h.x + Math.cos(an) * r1, h.y + Math.sin(an) * r1);
+        }
+        ctx.stroke();
+        if (age < 0.38) {
+          ctx.fillStyle = 'rgba(255, 90, 100, .18)';
+          ctx.fillRect(-20, -SKY - 20, WIDTH + 40, HEIGHT + SKY + 40);
+        }
+      }
+    }
     ctx.restore();
   }
 
@@ -5523,7 +5687,7 @@ html.jays-transparent-borders select {
     if (ab.chased || chaseWave === game.wave || Math.random() > CHASE.chance) return false;
     ab.chased = true;
     chaseWave = game.wave;
-    const ship = entities.ship || { x: WIDTH / 2, y: 688 };
+    const ship = entities.ship || { x: WIDTH / 2, y: 728 };
     chase = {
       ab, phase: 'takeoff', t: 0, ms: 0, x: ship.x, home: { x: ship.x, y: ship.y }, rx: ship.x,
       shots: [], cool: 0, hits: 0, flash: 0, shake: 0, won: false, tick: 0, touched: false,
@@ -6176,7 +6340,7 @@ html.jays-transparent-borders select {
   }
 
   // ---- Arc shield over the houses ----
-  const ARC = { hits: 100, apex: 470, edge: 515, maxFails: 3 }; // three arc cores / shields per game
+  const ARC = { hits: 100, apex: 510, edge: 555, maxFails: 3 }; // three arc cores / shields per game
   // The arc core is dropped every 3 to 5 waves, at a random moment during the round.
   const nextArcWave = () => game.wave + 3 + Math.floor(Math.random() * 3);
   const newArc = () => ({ state: 'idle', t: 0, hits: 0, fails: 0, readyWave: 1, intro: true, openingSequence: true, openingWaveDelay: 0, noAbduct: 0, plane: null, core: null, sparks: [], sound: 0, arrive: 0, flash: 0, inboundWait: 0, noticeDue: false, notice: 0 });
@@ -6308,13 +6472,13 @@ html.jays-transparent-borders select {
   const arcHolding = () => arcDeploying() || arc.arrive > 0 || arc.notice > 0 || arc.openingSequence;
   function fleetOffset() {
     if (game.mode !== 'playing' && game.mode !== 'paused') return 0;
-    if (arc.intro) return 750;
+    if (arc.intro) return 790;
     if (arc.flyIn) {
       // Stay fully off-screen during the pre-notice pause AND the ARC SHIELD notice.
       // Fly-in easing only runs after the notice has finished (openingWaveDelay window).
-      if (arc.arrive > 0 || arc.notice > 0) return 750;
+      if (arc.arrive > 0 || arc.notice > 0) return 790;
       const p = Math.min(1, Math.max(0, arc.flyT) / 2.5);
-      return 750 * p * p;
+      return 790 * p * p;
     }
     return 0;
   }
@@ -7765,6 +7929,7 @@ html.jays-transparent-borders select {
     drawShieldHitBanner(time);
     drawRedFlash();
     drawShieldPulse(time);
+    drawMotherAttack(time);
     drawWaveClear();
     drawWaveIntro();
     ctx.restore();
@@ -7922,6 +8087,32 @@ html.jays-transparent-borders select {
   bindHoldActivate('shield-btn', activateFullShield);
   bindHoldActivate('airdrop-btn', activateAirdrop);
 
+  // MENU uses the same 0.7s hold as the weapon buttons.
+  (() => {
+    const btn = $('menu-btn');
+    if (!btn) return;
+    let timer = 0, label = '';
+    const cancel = () => {
+      if (!timer) return;
+      clearTimeout(timer);
+      timer = 0;
+      btn.textContent = label;
+    };
+    btn.addEventListener('pointerdown', event => {
+      if (btn.disabled || !['playing', 'paused', 'dying'].includes(game.mode)) return;
+      event.preventDefault();
+      cancel();
+      label = btn.textContent;
+      btn.textContent = 'HOLD…';
+      try { btn.setPointerCapture(event.pointerId); } catch {}
+      timer = setTimeout(() => { cancel(); btn.click(); }, 700);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => btn.addEventListener(type, cancel));
+    btn.addEventListener('contextmenu', event => event.preventDefault());
+    // A finger tap makes its own click: swallow it, so only the finished hold gets through.
+    btn.addEventListener('click', event => { if (event.detail) event.stopImmediatePropagation(); }, true);
+  })();
+
   document.querySelectorAll('button').forEach(btn => {
     btn.setAttribute('contenteditable', 'false');
     btn.setAttribute('spellcheck', 'false');
@@ -7954,14 +8145,48 @@ html.jays-transparent-borders select {
     const btn = event.target.closest('button');
     if (!btn) return;
     if (btn.id === 'start' || btn.id === 'again') startGame();
-    else if (btn.id === 'resume') resumeGame();
+    else if (btn.id === 'resume' || btn.id === 'choice-resume') resumeGame();
     else if (btn.id === 'choice-reset') {
       if (game.mode !== 'paused') return;
+      // Confirm first: reset ends the current run and starts a new mission.
+      if (!resetArmed) {
+        resetArmed = true;
+        btn.textContent = 'ARE YOU SURE? PRESS AGAIN';
+        btn.classList.add('confirm');
+        clearTimeout(resetArmTimer);
+        resetArmTimer = setTimeout(disarmResetChoice, 4000);
+        return;
+      }
+      disarmResetChoice();
       resetGame();
       setMode('resetting');
     } else if (btn.id === 'choice-quit') {
       if (game.mode !== 'paused') return;
-      resetGame();
+      // Return to the main menu but keep this run on hold so CONTINUE resumes it.
+      game.held = 'playing';
+      setMode('ready');
+    }
+    else if (btn.id === 'choice-rows') {
+      if (game.mode !== 'paused') return;
+      window.jaysOptions.swapRows = window.jaysOptions.swapRows === false;
+      try { localStorage.setItem('jaysOptions', JSON.stringify(window.jaysOptions)); } catch {}
+      applyRowOrder();
+      showPauseView();
+    }
+    else if (btn.id === 'choice-end') {
+      if (game.mode !== 'paused') return;
+      // Confirm first: quitting ends the current game (no CONTINUE).
+      if (!quitEndArmed) {
+        quitEndArmed = true;
+        btn.textContent = 'ENDS GAME — PRESS AGAIN';
+        btn.classList.add('confirm');
+        clearTimeout(quitEndTimer);
+        quitEndTimer = setTimeout(disarmQuitEnd, 4000);
+        return;
+      }
+      disarmQuitEnd();
+      // End this run: nothing is kept, so the main menu shows START GAME.
+      game.held = null;
       setMode('ready');
     }
     else if (btn.id === 'app-quit') quitApp();
@@ -8003,54 +8228,20 @@ html.jays-transparent-borders select {
     if ($('hs-menu-score')) $('hs-menu-score').textContent = '000000';
   };
 
-  $('pause')?.addEventListener('click', () => {
+  applyRowOrder();
+
+  // Single MENU button: pause and open the unified options panel.
+  $('menu-btn')?.addEventListener('click', () => {
     if (game.mode === 'playing') setMode('paused');
-    else if (game.mode === 'paused') resumeGame();
+    else if (game.mode === 'paused') showPauseView();
+    else if (game.mode === 'dying') {
+      game.held = 'dying';
+      setMode('ready');
+    }
   });
 
   const confirmButtons = [];
   disarmToolbarButtons = () => confirmButtons.forEach(b => b.disarm());
-
-  function bindConfirmButton(id, action) {
-    const btn = $(id);
-    if (!btn) return;
-    const label = btn.textContent;
-    let timer = 0;
-    let armed = false;
-    const disarm = () => {
-      armed = false;
-      clearTimeout(timer);
-      btn.textContent = label;
-      btn.classList.remove('confirm');
-    };
-    confirmButtons.push({ disarm });
-    btn.addEventListener('click', () => {
-      if (game.mode !== 'playing' && game.mode !== 'paused' && game.mode !== 'dying') return;
-      if (!armed) {
-        disarmToolbarButtons();
-        armed = true;
-        btn.textContent = 'SURE?';
-        btn.classList.add('confirm');
-        timer = setTimeout(disarm, 4000);
-      } else {
-        disarm();
-        action();
-      }
-    });
-  }
-
-  $('reset')?.addEventListener('click', () => {
-    if (game.mode === 'playing') setMode('paused');
-    if (game.mode !== 'paused') return;
-    showResetChoice();
-  });
-
-  // MENU keeps the game on hold, so no "SURE?" is needed. RESET ends it.
-  $('quit')?.addEventListener('click', () => {
-    if (game.mode !== 'playing' && game.mode !== 'paused' && game.mode !== 'dying') return;
-    game.held = game.mode === 'dying' ? 'dying' : 'playing';
-    setMode('ready');
-  });
 
 
   // ---------------- Attract-mode demo ----------------
@@ -8447,9 +8638,7 @@ html.jays-transparent-borders select {
 <dt><b class="chip shield">SHIELD</b></dt><dd>Fully restores your ship's shields. One use until you catch a power core.</dd>
 <dt><b class="chip air">AD -</b></dt><dd>Calls in a supply drop with a green power core. The number on the button shows how many airdrops you have left, out of three per game. It greys out while a drop is still on its way, and when your ship shields, EMP and SHIELD are all already full. It works as soon as any one of them has been used or damaged.</dd>
 <dt></dt><dd>Hold EMP, SHIELD or AD for 0.7 seconds to activate. EMP, SHIELD and AD are locked while the arc shield is up.</dd>
-<dt><b class="chip chip">PAUSE</b></dt><dd>Pauses the game. Press PAUSE again to resume.</dd>
-<dt><b class="chip chip">RESET</b></dt><dd>Pauses the game and offers RESET GAME (start again) or QUIT TO MAIN MENU. Press PAUSE to carry on instead.</dd>
-<dt><b class="chip chip">MENU</b></dt><dd>Returns to the start screen and holds your game. Press CONTINUE to carry on.</dd>
+<dt><b class="chip chip">PAUSE + MENU</b></dt><dd>Hold PAUSE + MENU to pause and open the in-game menu. From there you can RESUME, RESET GAME, or RETURN TO MAIN MENU (your run is held so you can CONTINUE later from the start screen).</dd>
 </dl>
 <h3>The game</h3>
 <p>Alien fleets are attacking Earth. Shoot them down wave after wave and survive as long as you can. Aliens shift formation, dodge your shots and send out kamikazes and aggressive attack waves.</p>
@@ -8964,6 +9153,8 @@ html.jays-transparent-borders select {
   }
   function doReset() {
     const defs = { theme: 'blue', borders: false, crt: 'arcade', music: true, speech: 'medium', sound: 'normal', rumble: true };
+    window.jaysOptions.swapRows = true; // controls back on the top row (saved by the calls below)
+    document.querySelector('.touch')?.classList.add('rows-swapped');
     Object.keys(defs).forEach(k => window.jaysSetOption(k, defs[k]));
     refresh();
   }
@@ -9350,15 +9541,14 @@ main > .hint{display:none}
 
 /* Left, fire and right: three equal buttons across one row. */
 .touch-row:not(.tactical){flex-wrap:nowrap;max-width:520px}
-.touch-row #left,.touch-row #fire,.touch-row #right{flex:1 1 0;width:0;min-width:0;max-width:none;height:52px;min-height:0;margin:0;padding:0}
-/* Both button rows use the same size. */
-.toolbar{display:flex;flex-wrap:nowrap;gap:10px}
+.touch-row #left,.touch-row #fire,.touch-row #right{flex:1 1 0;width:0;min-width:0;max-width:none;height:46px;min-height:0;margin:0;padding:0}
 .touch-row:not(.tactical){gap:10px}
-.toolbar #pause,.toolbar #reset,.toolbar #quit,.touch-row #left,.touch-row #fire,.touch-row #right{box-sizing:border-box;flex:0 1 93px;width:93px;min-width:0;height:37px;min-height:0;margin:0;padding:0;font-size:14px;white-space:nowrap}
 .toolbar,.touch,.touch-row,.touch-row.tactical{width:100%;max-width:none}
 .touch{align-items:stretch}
-.toolbar,.touch-row,.touch-row.tactical{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;justify-content:stretch}
-.toolbar #pause,.toolbar #reset,.toolbar #quit,.touch-row #left,.touch-row #fire,.touch-row #right,.touch-row.tactical #emp,.touch-row.tactical #shield-btn,.touch-row.tactical #airdrop-btn{box-sizing:border-box;flex:none;width:100%;min-width:0;height:37px;min-height:0;margin:0;padding:0;font-size:14px;white-space:nowrap}
+.touch-row,.touch-row.tactical{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;justify-content:stretch}
+.touch-row #left,.touch-row #fire,.touch-row #right,.touch-row.tactical #emp,.touch-row.tactical #shield-btn,.touch-row.tactical #airdrop-btn{box-sizing:border-box;flex:none;width:100%;min-width:0;height:46px;min-height:0;margin:0;padding:0;font-size:15px;white-space:nowrap}
+.toolbar{display:flex;justify-content:center;align-items:center}
+.toolbar #menu-btn{box-sizing:border-box;width:min(200px,56%);min-width:0;height:30px;min-height:0;margin:0;padding:0 10px;font-size:12px;letter-spacing:.06em;white-space:nowrap}
 /* No title during play, and slimmer side margins on phones, to enlarge the play area. */
 header h1{display:none}
 @media(max-width:520px){body{padding:4px 2px}main{padding:6px 2px}}
@@ -9406,8 +9596,8 @@ main{box-sizing:border-box;width:100%;max-width:none;height:100dvh;max-height:10
 main>header{flex:0 0 auto}
 .stage{flex:0 0 auto;min-height:0;width:auto;margin:0;align-self:center}
 main{container-type:size}
-.stage canvas#game{--chrome:236px;width:min(100cqw,calc((100cqh - var(--chrome)) * 900 / 930));height:auto;max-width:none;max-height:none;border-radius:10px}
-@media(max-height:500px){.stage canvas#game{--chrome:196px}}
+.stage canvas#game{--chrome:260px;width:min(100cqw,calc((100cqh - var(--chrome)) * 900 / 970));height:auto;max-width:none;max-height:none;border-radius:10px}
+@media(max-height:500px){.stage canvas#game{--chrome:220px}}
 main>div[style*="relative"]{flex:0 0 auto}
 </style>
 <style>
@@ -9434,6 +9624,35 @@ main>div[style*="relative"]{flex:0 0 auto}
   .toolbar,.touch,.touch-row,.touch-row.tactical,.touch-row:not(.tactical){width:100%;max-width:520px;margin-left:auto;margin-right:auto}
 }
 </style>
+<style id="unfolded-controls">
+/* MENU above the weapon/control rows; controls sit lower and more centred under the canvas. */
+main>div[style*="relative"]{display:flex;flex-direction:column;margin-top:auto;margin-bottom:auto;width:100%;max-width:520px;align-self:center}
+main>div[style*="relative"]>.toolbar{order:1;margin:0 0 10px}
+main>div[style*="relative"]>.touch{order:2;gap:12px}
+main>div[style*="relative"] .touch-row{gap:12px}
+@media(min-width:600px){
+  main{justify-content:flex-start;gap:6px;padding-top:max(2px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  main>div[style*="relative"]{margin-top:12px;margin-bottom:0}
+}
+</style>
+<script>
+/* Sit the play area halfway between the header and the buttons. Only the play area moves. */
+(() => {
+  const head = document.querySelector('main>header'), stage = document.querySelector('.stage');
+  const bar = document.querySelector('.toolbar'), canvas = document.getElementById('game');
+  function centre() {
+    stage.style.top = '0px';
+    const c = canvas.getBoundingClientRect();
+    const above = c.top - head.getBoundingClientRect().bottom;
+    const below = bar.getBoundingClientRect().top - c.bottom;
+    stage.style.top = Math.max(0, Math.round((below - above) / 2)) + 'px';
+  }
+  const later = () => requestAnimationFrame(centre);
+  if (window.ResizeObserver) { const o = new ResizeObserver(later); [head, canvas, bar.parentElement, head.parentElement].forEach(e => o.observe(e)); }
+  addEventListener('resize', later);
+  later();
+})();
+</script>
 <script>
 /* Unfolded: measure the header and buttons, then give the play area only the height that is left. */
 (() => {
