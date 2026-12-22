@@ -5,8 +5,9 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.7 B";
+window.UPDATE_VERSION = "0.8.8 B";
 window.UPDATE_HISTORY = [
+  ["0.8.8 B", "Flying aliens now steer clear of the arc shield, and abductors give up when it rises."],
   ["0.8.7 B", "High score stars nudged left, between the O and P of TOP 10."],
   ["0.8.6 B", "High score stars lined up under the TOP 10 heading."],
   ["0.8.5 B", "High score stars moved between name and wave."],
@@ -2997,12 +2998,17 @@ html.jays-transparent-borders select {
     sw.x = Math.max(CONFIG.alienHalfWidth + 10, Math.min(WIDTH - CONFIG.alienHalfWidth - 10, sw.alien.x + offsetX));
     sw.y = sw.alien.y + offsetY;
 
-    // Actively avoid the arc shield while it is raised or rising.
+    // Actively avoid the arc shield: pull out of the dive early and swerve to the roomier side.
     if (arcActive()) {
       const rise = arc.state === 'rising' ? Math.min(1, arc.t / 7) : 1;
-      const boundary = arcY(sw.x) + (1 - rise) * (HEIGHT - ARC.apex);
-      const limit = boundary - CONFIG.alienHalfHeight - 6;
-      if (sw.y > limit) sw.y = limit;
+      const limit = arcY(sw.x) + (1 - rise) * (HEIGHT - ARC.apex) - CONFIG.alienHalfHeight - 16;
+      const zone = Math.max(1, Math.min(130, limit - sw.alien.y));
+      const over = sw.y - (limit - zone);
+      if (over > 0) {
+        sw.y = limit - zone * Math.exp(-over / zone);
+        const side = (sw.x - WIDTH / 2) / (WIDTH / 2);
+        sw.x = Math.max(CONFIG.alienHalfWidth + 10, Math.min(WIDTH - CONFIG.alienHalfWidth - 10, sw.x + side * over * 0.6));
+      }
     }
 
     const dx = sw.x - sw.prevX;
@@ -3334,10 +3340,10 @@ html.jays-transparent-borders select {
       const rise = arc.state === 'rising' ? Math.min(1, arc.t / 7) : 1;
       const boundary = arcY(d.x) + (1 - rise) * (HEIGHT - ARC.apex);
       const limit = boundary - 20;
-      if (d.y > limit - 80) {
-        const avoid = Math.atan2(limit - 100 - d.y, (WIDTH / 2 - d.x) * 0.15);
+      if (d.y > limit - 150) {
+        const avoid = Math.atan2(limit - 180 - d.y, (WIDTH / 2 - d.x) * 0.15);
         const adiff = ((avoid - d.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        d.heading += Math.max(-maxTurn * 1.6, Math.min(maxTurn * 1.6, adiff));
+        d.heading += Math.max(-maxTurn * 3, Math.min(maxTurn * 3, adiff));
       }
     }
 
@@ -4792,6 +4798,8 @@ html.jays-transparent-borders select {
     ab.state = 'return';
     ab.t = 0;
     ab.rx0 = ab.x;
+    ab.ry0 = ab.y; // retreat from where it is now
+    ab.side = null;
     ab.leaveTx = null;
     ab.hangT = 0;
     if (effectAllowed()) {
@@ -4943,7 +4951,8 @@ html.jays-transparent-borders select {
       const p = Math.min(1, ab.t / CONFIG.abductReturnDuration);
       const e = smooth(p);
       ab.x = ab.alien.x + (ab.rx0 - ab.alien.x) * (1 - e);
-      ab.y = -70 - SKY + (ab.alien.y + 70 + SKY) * e;
+      const fromY = ab.ry0 ?? (-70 - SKY);
+      ab.y = fromY + (ab.alien.y - fromY) * e;
       if (p >= 1) {
         ab.alien.swooping = false;
         entities.abductor = null;
