@@ -231,7 +231,7 @@ canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;backg
 .overlay .pause-head{display:flex;flex-direction:column;align-items:center;gap:10px}
 .overlay .pause-sub{font-weight:800;letter-spacing:.08em;margin:0;color:#f0c8cf}
 .overlay .pause-choices{display:flex;flex-direction:column;gap:12px;align-items:center;width:100%}
-.overlay .pause-choices button{box-sizing:border-box;width:min(260px,100%);min-width:0}
+.overlay .pause-choices button{box-sizing:border-box;width:224px;max-width:100%;min-width:0;height:36px;padding:0 8px;font-size:13px;letter-spacing:.04em;white-space:nowrap}
 .overlay .pause-choices button.confirm{background:#5a3a00;border-color:#ffbd55;color:#ffe699}
 
 .overlay h2{font-size:clamp(25px,5vw,44px);margin:0;color:#ff4d5e;letter-spacing:.08em;text-shadow:0 0 18px #e0102a}.overlay .reset-screen-title{font-size:clamp(25px,5vw,44px);font-weight:700;line-height:normal;margin:0}.overlay p{color:#f0c8cf}
@@ -8576,6 +8576,8 @@ html.jays-transparent-borders select {
 .opt-row button[aria-pressed="true"]{background:#087f9b;border-color:#5ceaff;color:#fff}
 .opt-row button[aria-pressed="false"]{color:#8daec2}
 #options-back,#options-reset{box-sizing:border-box;width:224px;max-width:100%;height:36px;white-space:nowrap}
+/* Keep RESET / RETURN spacing the same as the option rows (2 × row padding). */
+#options .opt-actions{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,3.2vh,32px);width:100%}
 #options-box{gap:12px}
 #options-box{padding:12px 16px}
 #options .opt-panel{box-sizing:border-box;width:100%;max-width:440px;padding:8px 18px}
@@ -8596,16 +8598,17 @@ html.jays-transparent-borders select {
 #hiscores canvas{position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0;max-width:none;max-height:none;background:none;pointer-events:none}
 /* Match OPTIONS: full-height flex column with the same vertical spacing and header alignment. */
 #hiscores-box{position:relative;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:clamp(12px,3vh,32px);padding:clamp(14px,3.4vh,40px) 16px;text-align:center;color:#d5e6f2;font-size:13px;line-height:1.4;width:100%;max-width:none;transform:none}
-#hiscores h2{margin:0;margin-bottom:clamp(0px,1vh,10px);color:#5ceaff;text-shadow:0 0 12px #00bde8;letter-spacing:.18em;font-size:clamp(22px,5vw,32px);font-weight:900}
-#hiscores .hs-box{margin:0 auto;padding:clamp(8px,2vh,18px) 18px;border:2px solid #5ceaff;border-radius:14px;background:rgba(5,15,40,.7);box-shadow:0 0 26px #00bde855;display:block;min-width:0;width:100%;max-width:440px;box-sizing:border-box}
+#hiscores-box{padding-bottom:calc(clamp(14px,3.4vh,40px) + env(safe-area-inset-bottom,0px))}
+#hiscores h2{margin:0;margin-bottom:clamp(0px,1vh,10px);color:#5ceaff;text-shadow:0 0 12px #00bde8;letter-spacing:.18em;font-size:clamp(22px,5vw,32px);font-weight:900;line-height:1.18}
+#hiscores .hs-box{margin:0 auto;padding:clamp(8px,2vh,22px) 18px;border:2px solid #5ceaff;border-radius:14px;background:rgba(5,15,40,.7);box-shadow:0 0 26px #00bde855;display:block;min-width:0;width:100%;max-width:440px;box-sizing:border-box}
 #hiscores .hs-title{color:#5ceaff;font-weight:900;letter-spacing:.18em;font-size:clamp(13px,2.4vw,18px);text-shadow:0 0 12px #00bde8;margin-bottom:clamp(4px,1vh,8px)}
 #hiscores .hs-table-head{padding-top:0;padding-bottom:clamp(2px,.8vh,6px);font-size:clamp(10px,1.8vw,12px)}
 #hiscores .hs-table-row{padding-top:clamp(2px,1.06vh,12px);padding-bottom:clamp(2px,1.06vh,12px);font-size:clamp(14px,2.8vw,20px)}
-/* Same header line height as OPTIONS, and a table about as tall as the Options panel. */
-#hiscores h2{line-height:1.18}
 @media(max-height:500px){#hiscores .hs-table-row{padding-top:2px;padding-bottom:2px;font-size:16px}}
 #hiscores-back,#hiscores-skip{margin-top:0}
-#hiscores #hiscores-reset,#hiscores #hiscores-back{box-sizing:border-box;width:224px;height:36px;max-width:100%;white-space:nowrap;margin:0 auto}
+/* Same size/spacing as Options RESET / RETURN buttons. */
+#hiscores .hs-actions{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,3.2vh,32px);width:100%}
+#hiscores #hiscores-reset,#hiscores #hiscores-back{box-sizing:border-box;width:224px;max-width:100%;min-width:0;height:36px;padding:0 8px;font-size:13px;letter-spacing:.04em;white-space:nowrap;margin:0 auto}
 #hiscores #hiscores-reset.confirm{font-size:12px}
 /* REACTIVE theme button: slowly phases through subtle colours. */
 @keyframes rxPhase{
@@ -8664,8 +8667,10 @@ html.jays-transparent-borders select {
 <div class="opt-row"><span>RUMBLE</span><button type="button" data-opt="rumble">ON</button></div>
 <div class="opt-row"><span>FLASHLIGHT</span><button type="button" data-opt="flashlight">FLASH: ON</button></div>
 </div>
+<div class="opt-actions">
 <button class="primary" id="options-reset" type="button">RESET TO DEFAULTS</button>
 <button class="primary" id="options-back" type="button">RETURN TO START SCREEN</button>
+</div>
 </div></div>
 <div id="hiscores" role="dialog" aria-label="High Scores"><canvas aria-hidden="true"></canvas><div id="hiscores-box">
 <h2>HIGH SCORES</h2>
@@ -8674,8 +8679,10 @@ html.jays-transparent-borders select {
 <div class="hs-table-head"><span>RANK</span><span>NAME</span><span>WAVE</span><span>SCORE</span></div>
 <div class="hs-table" id="hiscores-list"></div>
 </div>
+<div class="hs-actions">
 <button class="hs-reset-btn" id="hiscores-reset" type="button">RESET HIGH SCORES</button>
 <button class="primary" id="hiscores-back" type="button">CONTINUE</button>
+</div>
 </div></div>
 <script>
 // Decorative paired alien fly-bys for all front-end information screens.
