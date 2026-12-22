@@ -5,8 +5,12 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.3 B";
+window.UPDATE_VERSION = "0.8.7 B";
 window.UPDATE_HISTORY = [
+  ["0.8.7 B", "High score stars nudged left, between the O and P of TOP 10."],
+  ["0.8.6 B", "High score stars lined up under the TOP 10 heading."],
+  ["0.8.5 B", "High score stars moved between name and wave."],
+  ["0.8.4 B", "Star ratings on the High Scores table (unfolded screens)."],
   ["0.8.3 B", "What's New now lists every update you've missed."],
   ["0.8.2 B", "Better layout on unfolded phones: matching header and same-size play buttons."],
 ];
@@ -9400,6 +9404,18 @@ main>div[style*="relative"]{flex:0 0 auto}
 <style>
 /* Main title on the start screen and the game over screen: a touch larger than the heading below it. */
 .overlay.home:has(#start) .home-title,.overlay.home:has(#again) .home-title{font-size:clamp(24px,5.6vw,34px)}
+</style>
+<style id="hs-stars">
+/* Unfolded screens only: a star under the gap between the O and P of TOP 10, coloured by table position (the table is sorted by score). */
+@media(min-width:600px){
+  #hiscores-list .hs-name{position:relative}
+  #hiscores-list .hs-table-row:not(.empty) .hs-name::before{content:"\2605";position:absolute;left:calc(50% + 46px - .62 * clamp(13px,2.4vw,18px));top:50%;transform:translate(-50%,-50%);color:var(--star);text-shadow:0 0 8px var(--star)}
+  #hiscores-list .hs-table-row:nth-child(-n+2){--star:#ffc400}
+  #hiscores-list .hs-table-row:nth-child(n+3):nth-child(-n+4){--star:#35e06a}
+  #hiscores-list .hs-table-row:nth-child(n+5):nth-child(-n+6){--star:#ff8a1f}
+  #hiscores-list .hs-table-row:nth-child(n+7):nth-child(-n+8){--star:#fff23d}
+  #hiscores-list .hs-table-row:nth-child(n+9){--star:#ff3b3b}
+}
 </style>
 <style id="unfolded">
 /* Unfolded phones and tablets: header wraps as in portrait, all nine play buttons one size. */
