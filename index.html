@@ -9662,6 +9662,13 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
     window.jaysDrawMenuFlyby(g, cv.width, cv.height, t);
     requestAnimationFrame(draw);
   }
+  // Red U / H under the version when updates or hi-score updates are switched off.
+  window.jaysPaintFlags = () => {
+    const el = overlay.querySelector('.home-flags');
+    if (!el) return;
+    const off = key => { try { return localStorage.getItem(key) === 'off'; } catch { return false; } };
+    el.textContent = [off('jaysAutoUpdate') && 'U', off('jaysScoreUpdates') && 'H'].filter(Boolean).join('  ');
+  };
   function sync() {
     const start = overlay.querySelector('#start');
     const over = window.jaysMode === 'over' || window.jaysMode === 'entry';
@@ -9677,8 +9684,13 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
         ver.className = 'home-version';
         ver.textContent = 'V' + window.UPDATE_VERSION;
         title.appendChild(ver);
+        const flags = document.createElement('div');
+        flags.className = 'home-flags';
+        flags.style.cssText = 'color:#ff3b4f;font-size:14px;white-space:pre;text-shadow:none';
+        title.appendChild(flags);
       }
       box.prepend(title);
+      window.jaysPaintFlags();
       if (start) {
         const instrBtn = document.createElement('button');
         instrBtn.id = 'instr-open'; instrBtn.type = 'button'; instrBtn.textContent = 'INSTRUCTIONS';
@@ -10028,7 +10040,7 @@ main > .hint{display:none}
       const b = add('button', '', BUTTON + 'min-width:72px', row);
       b.type = 'button';
       const paint = () => { const on = isOn(); b.textContent = on ? 'ON' : 'OFF'; b.style.background = on ? '#d61f33' : '#1a0104'; b.setAttribute('aria-pressed', on); };
-      b.onclick = () => { try { flip(); } catch { notify('COULD NOT SAVE SETTING'); } paint(); after?.(); };
+      b.onclick = () => { try { flip(); } catch { notify('COULD NOT SAVE SETTING'); } paint(); after?.(); window.jaysPaintFlags?.(); };
       paint();
     };
     const urlField = (label, key, fallback, changed) => {
