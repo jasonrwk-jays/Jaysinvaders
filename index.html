@@ -5,34 +5,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.25 B";
+window.UPDATE_VERSION = "0.8.31 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
-  ["0.8.25 B", "Small improvements."],
-  ["0.8.24 B", "Small improvements."],
-  ["0.8.23 B", "New Green Phosphor and B&W Phosphor screen modes in Options."],
-  ["0.8.22 B", "Softer alert sounds on warning screens."],
-  ["0.8.21 B", "LED stays lit with the laser beam and pulses with the EMP wave."],
-  ["0.8.20 B", "Laser and EMP phone flashes made longer so they show on the LED."],
-  ["0.8.19 B", "High Scores screen: return button moved to the centre of the space under the table."],
-  ["0.8.18 B", "High scores are now shared online with all players. Added a sleeping alien scene and a hidden auto update switch."],
-  ["0.8.17 B", "New OLED theme in Options: pure black backgrounds."],
-  ["0.8.16 B", "Turning RUMBLE on shows a note that phone vibration must be enabled in system settings."],
-  ["0.8.15 B", "Options spacing eased slightly so the tighter layout is less cramped."],
-  ["0.8.14 B", "Options screen spacing tightened so the extra CONTROLS button fits without scrolling."],
-  ["0.8.13 B", "Options screen: CONTROLS toggle under Flash to put the weapon or movement row on top."],
-  ["0.8.12 B", "RESET GAME in the pause menu now asks for confirmation before restarting."],
-  ["0.8.11 B", "Pause menu spacing balanced top-to-bottom; QUIT TO MENU now warns that it ends the current game."],
-  ["0.8.10 B", "Weapon and movement buttons made a little larger and shifted down to sit more centred under the play area."],
-  ["0.8.9 B", "Play-screen RESET, PAUSE and MENU merged into one smaller PAUSE + MENU button above the controls, with return to main menu (CONTINUE)."],
-  ["0.8.8 B", "Flying aliens now steer clear of the arc shield, and abductors give up when it rises."],
-  ["0.8.7 B", "High score stars nudged left, between the O and P of TOP 10."],
-  ["0.8.6 B", "High score stars lined up under the TOP 10 heading."],
-  ["0.8.5 B", "High score stars moved between name and wave."],
-  ["0.8.4 B", "Star ratings on the High Scores table (unfolded screens)."],
-  ["0.8.3 B", "What's New now lists every update you've missed."],
-  ["0.8.2 B", "Better layout on unfolded phones: matching header and same-size play buttons."],
+  ["0.8.31 B", "Developer test modes use a RUN button instead of ON/OFF."],
 ];
 /* ============================================ */
 </script>
@@ -954,17 +931,17 @@ html.jays-transparent-borders select {
   }
 
   function updateRain(dt) {
-    if (game.wave >= RAIN_MIN_WAVE) {
-      if (rain.active) {
-        rain.timer -= dt;
-        if (rain.timer <= 0) {
-          rain.active = false;
-          rain.cooldown = nextRainCooldown();
-        }
-      } else {
-        rain.cooldown -= dt;
-        if (rain.cooldown <= 0) startRain(Math.random() < 0.2);
+    // Active weather always counts down (so developer tests work on wave 1).
+    // New spontaneous storms only start from RAIN_MIN_WAVE onward.
+    if (rain.active) {
+      rain.timer -= dt;
+      if (rain.timer <= 0) {
+        rain.active = false;
+        rain.cooldown = nextRainCooldown();
       }
+    } else if (game.wave >= RAIN_MIN_WAVE) {
+      rain.cooldown -= dt;
+      if (rain.cooldown <= 0) startRain(Math.random() < 0.2);
     }
     const target = rain.active ? 1 : 0;
     const diff = target - rain.level;
@@ -1049,17 +1026,17 @@ html.jays-transparent-borders select {
   }
 
   function updateWind(dt) {
-    if (game.wave >= RAIN_MIN_WAVE) {
-      if (wind.active) {
-        wind.timer -= dt;
-        if (wind.timer <= 0) {
-          wind.active = false;
-          wind.cooldown = nextRainCooldown();
-        }
-      } else {
-        wind.cooldown -= dt;
-        if (wind.cooldown <= 0) startWind(Math.random() < 0.2);
+    // Active weather always counts down (so developer tests work on wave 1).
+    // New spontaneous gusts only start from RAIN_MIN_WAVE onward.
+    if (wind.active) {
+      wind.timer -= dt;
+      if (wind.timer <= 0) {
+        wind.active = false;
+        wind.cooldown = nextRainCooldown();
       }
+    } else if (game.wave >= RAIN_MIN_WAVE) {
+      wind.cooldown -= dt;
+      if (wind.cooldown <= 0) startWind(Math.random() < 0.2);
     }
     const diff = (wind.active ? 1 : 0) - wind.level;
     wind.level += Math.sign(diff) * Math.min(Math.abs(diff), dt * 0.4);
@@ -2669,6 +2646,11 @@ html.jays-transparent-borders select {
   }
 
   function showGameOver() {
+    // A developer test run ends when the ship is destroyed: back to the menu.
+    if (devTestActive) {
+      returnFromDevTest();
+      return;
+    }
     setMode('over');
   }
 
@@ -6942,9 +6924,11 @@ html.jays-transparent-borders select {
     ctx.restore();
   }
 
-  // Developer menu test modes: each runs once, 5 seconds into normal play, then switches itself off.
+  // Developer menu test modes: each runs once, then the game closes and returns to the developer menu.
   try { window.jaysDevTests = JSON.parse(localStorage.getItem('jaysDevTests')) || []; } catch { window.jaysDevTests = []; }
   let devWait = 5, devForceChase = false;
+  let devTestActive = null;   // name of the test currently in progress
+  let devTestSeenActive = false; // true once that event has left its idle state
   // With a test switched on: flash TEST MODE, skip the opening and run the event straight away.
   function armDevTests() {
     if (window.jaysDemo || !window.jaysDevTests.length) return;
@@ -6964,10 +6948,55 @@ html.jays-transparent-borders select {
     setTimeout(() => note.remove(), 1600);
   }
 
+  // True when the named test event has fully finished and the game is idle again.
+  function isDevTestDone(name) {
+    if (name === 'mothership') return mother.state === 'idle';
+    if (name === 'swarm') return rush.state === 'idle';
+    if (name === 'cloak') return cloak.state === 'idle';
+    if (name && name.startsWith('assault-')) return aggro.state === 'idle';
+    if (name === 'drone') return droneWarning <= 0 && !entities.drone && !droneAlien;
+    if (name === 'core') return !entities.plane && !entities.core && coreWarning <= 0 && coreBanner <= 0 && dropMiss.timer <= 0;
+    if (name === 'abduction') return !entities.abductor;
+    if (name === 'chase') return !chase && !entities.abductor && !devForceChase;
+    if (name === 'swoop') return !entities.swooper;
+    if (name === 'formation') return !formation.morph && !formation.warn;
+    if (name === 'reinforcements') return !entities.aliens.some(a => a.reinforcementEntry);
+    if (name === 'arc') return arc.state === 'up' || arc.state === 'idle';
+    if (name === 'rain') return !rain.active;
+    if (name === 'wind') return !wind.active;
+    return true;
+  }
+
+  function returnFromDevTest() {
+    if (!devTestActive) return;
+    devTestActive = null;
+    devTestSeenActive = false;
+    chase = null;
+    devForceChase = false;
+    game.held = null;
+    setMode('ready');
+    // Re-open Options, then the developer menu (positioned against the Options header).
+    requestAnimationFrame(() => {
+      document.getElementById('opt-open')?.click();
+      setTimeout(() => window.jaysOpenDevMenu?.(), 180);
+    });
+  }
+
   function updateDevTests(dt) {
     const tests = window.jaysDevTests;
     if (window.jaysDemo) return; // the rolling demo must not use up the tests
     if (devForceChase && !entities.abductor) devForceChase = false;
+
+    // While a test is running, wait until its event has played out, then return to the menu.
+    if (devTestActive) {
+      if (!isDevTestDone(devTestActive)) {
+        devTestSeenActive = true;
+      } else if (devTestSeenActive) {
+        returnFromDevTest();
+      }
+      return;
+    }
+
     if (!tests.length) { devWait = 5; return; }
     // Wait for any event already running to finish.
     if (motherBlocked() || mother.state !== 'idle' || chase || devForceChase || !['idle', 'up'].includes(arc.state)) return;
@@ -6976,9 +7005,13 @@ html.jays-transparent-borders select {
     // Take the first test that can start now, so one that can't never holds up the rest.
     const at = tests.findIndex(startDevTest);
     if (at < 0) { devWait = 1; return; } // none possible yet: try again shortly
+    const name = tests[at];
     tests.splice(at, 1);
     try { localStorage.setItem('jaysDevTests', JSON.stringify(tests)); } catch {}
     devWait = 5;
+    // Watch this test and return to the developer menu when it finishes.
+    devTestActive = name;
+    devTestSeenActive = false;
   }
 
   // Starts one test mode; returns false if it could not start.
@@ -7009,14 +7042,14 @@ html.jays-transparent-borders select {
       reinforcementCalled = true;
       launchReinforcementFleet();
     } else if (name === 'arc') { started = arc.state === 'idle'; if (started) arcState('inbound'); }
-    else if (name === 'rain') startRain(false);
-    else if (name === 'wind') startWind(false);
+    else if (name === 'rain') { startRain(false); rain.timer = 15; }
+    else if (name === 'wind') { startWind(false); wind.timer = 15; }
     return started;
   }
 
   function update(dt) {
     if (game.mode !== 'playing') return;
-    if (chase) { updateChase(dt); return; }
+    if (chase) { updateChase(dt); updateDevTests(dt); return; }
     updateLaserBeam(dt);
     updateArc(dt);
     if (arcHolding()) {
@@ -7028,6 +7061,7 @@ html.jays-transparent-borders select {
         s.x = Math.max(CONFIG.shipHalfWidth + 4, Math.min(WIDTH - CONFIG.shipHalfWidth - 4, s.x + dir * CONFIG.shipSpeed * moveFactor * dt));
       }
       updateParticles(dt);
+      updateDevTests(dt);
       return;
     }
 
@@ -9913,7 +9947,7 @@ main > .hint{display:none}
 <script>
 /* Ask the server for the newest version on opening and on returning to the app; reload if it differs. */
 (() => {
-  // Hidden developer menu: hold the OPTIONS heading for 5 seconds.
+  // Hidden developer menu: hold the OPTIONS heading for 2.5 seconds.
   const isOff = () => { try { return localStorage.getItem('jaysAutoUpdate') === 'off'; } catch { return false; } };
   // Tell sw.js too, so reopening the game keeps the saved copy while updates are off.
   const syncSw = async () => {
@@ -10020,7 +10054,7 @@ main > .hint{display:none}
       };
     };
 
-    add('h2', 'DEVELOPER MENU', 'margin:0 0 12px;text-align:center;color:#ff5566;letter-spacing:.12em;font-size:22px');
+    const head = add('h2', 'DEVELOPER MENU', 'margin:0 0 12px;text-align:center;color:#ff5566');
     toggle('UPDATES', () => !isOff(), () => { localStorage.setItem('jaysAutoUpdate', isOff() ? 'on' : 'off'); syncSw(); });
     urlField('Update URL', 'jaysUpdateUrl', window.JAYS_UPDATE_URL || location.origin + location.pathname);
     toggle('HISCORE UPDATES', () => get('jaysScoreUpdates') !== 'off',
@@ -10033,19 +10067,22 @@ main > .hint{display:none}
     add('div', 'A copy with your saved URLs written in and the version raised. Upload it to GitHub.', 'font-size:12px;opacity:.8;margin-top:4px');
 
     add('h3', 'TEST MODES', 'margin:18px 0 4px;color:#ff5566;border-top:1px solid #ff5566;padding-top:12px');
-    add('div', 'Turning one on starts play and runs it straight away. It then turns off.', 'font-size:12px;opacity:.8');
+    add('div', 'Press RUN to start that test. Returns here when finished.', 'font-size:12px;opacity:.8');
     for (const [id, label] of TESTS) {
-      toggle(label, () => window.jaysDevTests.includes(id), () => {
-        const list = window.jaysDevTests, at = list.indexOf(id);
-        if (at < 0) list.unshift(id); else list.splice(at, 1); // newest runs first
-        localStorage.setItem('jaysDevTests', JSON.stringify(list));
-      }, () => {
-        if (!window.jaysDevTests.includes(id)) return; // switched off: stay in the menu
-        // Close the developer menu and Options, then press START / CONTINUE.
+      const row = add('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0');
+      add('span', label, 'font-weight:bold', row);
+      const b = add('button', 'RUN', BUTTON + 'min-width:72px;background:#d61f33', row);
+      b.type = 'button';
+      b.onclick = () => {
+        // Queue only this test, then start play and return when it finishes.
+        window.jaysDevTests = [id];
+        try { localStorage.setItem('jaysDevTests', JSON.stringify(window.jaysDevTests)); } catch {}
+        b.textContent = '…';
+        b.disabled = true;
         close.onclick();
         document.getElementById('options-back')?.click();
         document.getElementById('start')?.click();
-      });
+      };
     }
     const idle = setInterval(() => window.jaysResetIdle?.(), 500); // no intro demo behind the menu
     const close = add('button', 'CLOSE', BUTTON + 'background:#7a0f1c;width:100%;margin-top:16px');
@@ -10053,7 +10090,17 @@ main > .hint{display:none}
     close.onclick = () => { clearInterval(idle); box.remove(); };
     ['keydown', 'keyup', 'pointerdown', 'pointerup', 'click', 'touchstart'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
     document.body.appendChild(box);
+    // Put the header exactly where the Options screen (underneath) has its header.
+    const ref = document.querySelector('#options h2');
+    const place = () => {
+      const s = getComputedStyle(ref);
+      for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight']) head.style[k] = s[k];
+      box.style.paddingTop = Math.max(0, ref.getBoundingClientRect().top) + 'px';
+    };
+    place();
+    addEventListener('resize', () => requestAnimationFrame(() => box.isConnected && place()));
   }
+  window.jaysOpenDevMenu = openDevMenu;
   const title = document.querySelector('#options h2');
   if (title) {
     let hold = 0;
@@ -10061,7 +10108,7 @@ main > .hint{display:none}
     const cancel = () => clearTimeout(hold);
     title.addEventListener('pointerdown', () => {
       cancel();
-      hold = setTimeout(openDevMenu, 5000);
+      hold = setTimeout(openDevMenu, 2500);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => title.addEventListener(t, cancel));
     title.addEventListener('contextmenu', e => e.preventDefault());
