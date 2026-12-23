@@ -5,8 +5,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.19 B";
+window.UPDATE_VERSION = "0.8.22 B";
 window.UPDATE_HISTORY = [
+  ["0.8.22 B", "Softer alert sounds on warning screens."],
+  ["0.8.21 B", "LED stays lit with the laser beam and pulses with the EMP wave."],
+  ["0.8.20 B", "Laser and EMP phone flashes made longer so they show on the LED."],
   ["0.8.19 B", "High Scores screen: return button moved to the centre of the space under the table."],
   ["0.8.18 B", "High scores are now shared online with all players. Added a sleeping alien scene and a hidden auto update switch."],
   ["0.8.17 B", "New OLED theme in Options: pure black backgrounds."],
@@ -303,8 +306,8 @@ main > .hint{visibility:hidden}
 #airdrop-btn{border-color:#5ceaff;background:#08303d;color:#c4f7ff}
 /* Charged laser: FIRE fills red -> blue as it charges, flashes red/blue when full */
 #fire{background:linear-gradient(90deg,#1d6bff 0,#58b0ff var(--chg,0%),#b3162b var(--chg,0%),#b3162b 100%);border-color:#ff5c6e}
-@keyframes laserReadyFlash{0%,49%{background:#1a4f9e;border-color:#6a9fd4;box-shadow:0 0 8px #2a6ab8}50%,100%{background:#a81628;border-color:#d07080;box-shadow:0 0 8px #c02038}}
-#fire.laser-ready{animation:laserReadyFlash .4s linear infinite;color:#e8f0ff}
+@keyframes laserReadyFlash{0%,49%{background:#123560;border-color:#43678c;box-shadow:0 0 3px #1c4576}50%,100%{background:#641320;border-color:#8a4a55;box-shadow:0 0 3px #7a1826}}
+#fire.laser-ready{animation:laserReadyFlash .4s linear infinite;color:#b9c6da}
 #fire.laser-hold{box-shadow:0 0 14px #fff8;transform:scale(.97)}
 @keyframes laserDeniedFlash{0%,50%{background:#ff2a3d;border-color:#fff;box-shadow:0 0 16px #fff;color:#fff}25%,75%,100%{background:#3a0a12;border-color:#7a2a36;box-shadow:none;color:#c89aa2}}
 #fire.laser-denied{animation:laserDeniedFlash .56s steps(1,end) 1}
@@ -1336,12 +1339,12 @@ html.jays-transparent-borders select {
 
   function droneAlarmSound() {
     const high = (droneBeepCount++ % 2) === 0;
-    playTone(high ? 980 : 640, 0.22, 'square', 0.045, high ? 760 : 520);
+    playTone(high ? 520 : 390, 0.22, 'sine', 0.03);
   }
 
   function coreAlarmSound() {
     const step = coreBeepCount++ % 3;
-    playTone([520, 660, 880][step], 0.2, 'triangle', 0.05, [660, 880, 1100][step]);
+    playTone([392, 494, 587][step], 0.2, 'sine', 0.03);
   }
 
   function coreCatchSound() {
@@ -1350,9 +1353,9 @@ html.jays-transparent-borders select {
     playTone(1320, 0.28, 'triangle', 0.05, 1760, 0.2);
   }
 
-  function aggroAlarmSound(volume = 0.045) {
+  function aggroAlarmSound(volume = 0.03) {
     const high = (aggro.beepCount++ % 2) === 0;
-    playTone(high ? 840 : 520, 0.2, 'sawtooth', volume, high ? 600 : 420);
+    playTone(high ? 440 : 330, 0.2, 'sine', volume);
   }
 
   // Laser and EMP share one loudness target; nudge these two numbers to rebalance them.
@@ -1740,21 +1743,28 @@ html.jays-transparent-borders select {
     const patterns = {
       hit: [180],
       death: [180, 100, 180, 100, 320],
-      emp: [65, 65, 65, 65, 150],
       shield: [260],
       enabled: [350, 350, 350],
     };
     const pattern = patterns[effect] || patterns.hit;
     const seq = ++phoneTorch.sequence;
-    if (effect === 'laser') {
-      // Two quick flashes, a short pause, then three quick flashes.
-      const steps = [{ on: true, ms: 65 }, { on: false, ms: 65 }, { on: true, ms: 65 }, { on: false, ms: 210 }, { on: true, ms: 65 }, { on: false, ms: 65 }, { on: true, ms: 65 }, { on: false, ms: 65 }, { on: true, ms: 110 }];
-      for (const step of steps) {
+    // Laser and EMP last as long as the effect is on screen
+    // (LASER.beamDuration = 0.85 s, game.empWaveMax = 1.6 s).
+    const timed = {
+      // [on, off, on, off, ...] in ms
+      laser: [150, 120, 580], // flash as the electricity flies out, then lit while the beam shows
+      emp: [220, 180, 220, 180, 220, 180, 220, 180], // pulses while the wave travels up
+    }[effect];
+    if (timed) {
+      // Time each step from the start, so a slow LED doesn't stretch the effect.
+      let due = performance.now();
+      for (let i = 0; i < timed.length; i++) {
         if (seq !== phoneTorch.sequence || !phoneTorch.track) return;
-        if (!await applyTorch(step.on)) return;
-        await new Promise(resolve => setTimeout(resolve, step.ms));
+        if (!await applyTorch(i % 2 === 0)) return;
+        due += timed[i];
+        await new Promise(resolve => setTimeout(resolve, Math.max(0, due - performance.now())));
       }
-      await applyTorch(false);
+      if (seq === phoneTorch.sequence) await applyTorch(false);
       return;
     }
     for (const duration of pattern) {
@@ -2146,11 +2156,28 @@ html.jays-transparent-borders select {
       lit: Array.from({ length: CONFIG.barrierRows }, () => Array(CONFIG.barrierCols).fill(false)),
       collapsed: false
     }));
-    for (const barrier of entities.barriers) {
-      const count = Math.floor(Math.random() * 4);
-      for (let i = 0; i < count; i++) {
-        barrier.lit[1 + Math.floor(Math.random() * (CONFIG.barrierRows - 1))][Math.floor(Math.random() * CONFIG.barrierCols)] = true;
-      }
+  }
+
+  // One lit window for each civilian of this house who hasn't been taken.
+  // Lit windows stay where they are unless destroyed or no longer needed.
+  function syncHouseLights(barrier) {
+    const civs = entities.civilians.filter(c => c.state !== 'taken' && Math.abs(c.homeX - barrier.x) < 55).length;
+    const lit = [], dark = [];
+    barrier.cells.forEach((row, r) => row.forEach((cell, c) => {
+      if (!cell) { barrier.lit[r][c] = false; return; }
+      (barrier.lit[r][c] ? lit : dark).push([r, c]);
+    }));
+    while (lit.length > civs) {
+      const [r, c] = lit.pop();
+      barrier.lit[r][c] = false;
+    }
+    for (let n = lit.length; n < civs && dark.length; n++) {
+      // Use the roof row only when no lower window is left.
+      const lower = dark.filter(([r]) => r >= 1);
+      const pool = lower.length ? lower : dark;
+      const [r, c] = pool[Math.floor(Math.random() * pool.length)];
+      barrier.lit[r][c] = true;
+      dark.splice(dark.findIndex(d => d[0] === r && d[1] === c), 1);
     }
   }
 
@@ -3955,7 +3982,7 @@ html.jays-transparent-borders select {
     cloak.t += dt;
     if (cloak.state === 'warning') {
       cloak.beep -= dt;
-      if (cloak.beep <= 0) { aggroAlarmSound(); cloak.beep = 0.26; }
+      if (cloak.beep <= 0) { aggroAlarmSound(); cloak.beep = 0.52; }
       if (cloak.t >= CLOAK_WARN) Object.assign(cloak, { state: 'active', t: 0 });
     } else if (cloak.t >= CLOAK_HOLD + CLOAK_FLICKER * 2) resetCloak(false);
   }
@@ -4022,8 +4049,7 @@ html.jays-transparent-borders select {
 
   function rushAlarmSound() {
     const hi = (rush.beepN++ % 2) === 0;
-    playTone(hi ? 1180 : 760, 0.18, 'square', 0.04, hi ? 900 : 560);
-    playTone(hi ? 590 : 380, 0.18, 'sawtooth', 0.02, null);
+    playTone(hi ? 587 : 440, 0.18, 'sine', 0.03);
   }
 
   // A ship smacking into the glass: a bright double metal-and-glass chink with a deep rumble underneath.
@@ -4141,7 +4167,7 @@ html.jays-transparent-borders select {
     if (rush.state === 'warning') {
       if (entities.aliens.filter(a => a.alive).length < 12) { rush.state = 'idle'; return; }
       rush.beep -= dt;
-      if (rush.beep <= 0) { rushAlarmSound(); rush.beep = 0.26; }
+      if (rush.beep <= 0) { rushAlarmSound(); rush.beep = 0.52; }
       if (rush.t >= RUSH.warn) beginRush();
       return;
     }
@@ -4461,8 +4487,7 @@ html.jays-transparent-borders select {
       m.beep -= dt;
       if (m.beep <= 0) {
         if (effectAllowed()) {
-          playTone(180, 0.3, 'sawtooth', 0.05, 120);
-          playTone(360, 0.3, 'square', 0.02, 240, 0.02);
+          playTone(180, 0.3, 'sine', 0.05, 140);
         }
         m.beep = 0.55;
       }
@@ -4681,7 +4706,7 @@ html.jays-transparent-borders select {
       if (effectAllowed()) { playTone(55, 1.3, 'sawtooth', 0.09, 220); playNoise(1.2, 0.08, 600); }
     }
     if (m.t >= k.next && m.t < 6.0) {
-      k.next = m.t + 0.22;
+      k.next = m.t + 0.28;
       const side = k.hits.length % 2 ? 1 : -1;
       k.hits.push({ at: m.t, side,
         x: WIDTH * (0.5 + side * (0.08 + Math.random() * 0.36)),
@@ -4689,7 +4714,7 @@ html.jays-transparent-borders select {
       if (effectAllowed()) playTone(900, 0.18, 'sawtooth', 0.05, 90);
     }
     for (const h of k.hits) {
-      if (h.flew || m.t - h.at < 0.3) continue;
+      if (h.flew || m.t - h.at < 0.45) continue;
       h.flew = true;
       rushShake(12, 0.28);
       rushVibrate(45);
@@ -4753,39 +4778,32 @@ html.jays-transparent-borders select {
     for (const h of k.hits) {
       const age = t - h.at;
       const x0 = x + h.side * 60 * sc, y0 = y + 10 * sc;
-      if (age < 0.3) {          // bolt rushing at the viewer
-        const p = Math.pow(age / 0.3, 2), q = p * 0.6;
-        ctx.strokeStyle = '#ff3b5c';
-        ctx.lineWidth = 3 + 30 * p;
+      if (age < 0.45) {         // red laser rushing at the viewer
+        const p = Math.pow(age / 0.45, 1.6), tail = Math.max(0, p - 0.35);
         ctx.beginPath();
-        ctx.moveTo(mix(x0, h.x, q), mix(y0, h.y, q));
+        ctx.moveTo(mix(x0, h.x, tail), mix(y0, h.y, tail));
         ctx.lineTo(mix(x0, h.x, p), mix(y0, h.y, p));
+        ctx.strokeStyle = 'rgba(255, 20, 50, .45)';
+        ctx.lineWidth = 6 + 14 * p;
         ctx.stroke();
-        ctx.fillStyle = '#ffe6ea';
-        ctx.beginPath();
-        ctx.arc(mix(x0, h.x, p), mix(y0, h.y, p), 3 + 24 * p, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (age < 1.1) {   // splash on the glass
-        const p = (age - 0.3) / 0.8, fade = 1 - p;
-        const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 40 + 90 * p);
-        g.addColorStop(0, `rgba(255, 240, 230, ${fade})`);
-        g.addColorStop(0.35, `rgba(255, 90, 60, ${0.8 * fade})`);
+        ctx.strokeStyle = '#ff2a44';
+        ctx.lineWidth = 3 + 6 * p;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffd0d6';
+        ctx.lineWidth = 1 + 2 * p;
+        ctx.stroke();
+      } else if (age < 1.1) {   // brief laser burn on the glass
+        const fade = 1 - (age - 0.45) / 0.65;
+        const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 30);
+        g.addColorStop(0, `rgba(255, 190, 200, ${fade})`);
+        g.addColorStop(0.25, `rgba(255, 30, 55, ${0.8 * fade})`);
         g.addColorStop(1, 'rgba(255, 0, 40, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(h.x, h.y, 40 + 90 * p, 0, Math.PI * 2);
+        ctx.arc(h.x, h.y, 30, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = `rgba(255, 190, 170, ${fade})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        for (let i = 0; i < 9; i++) {
-          const an = i * 0.7 + h.x, r0 = 14 + 40 * p, r1 = r0 + 26 + (i % 3) * 18;
-          ctx.moveTo(h.x + Math.cos(an) * r0, h.y + Math.sin(an) * r0);
-          ctx.lineTo(h.x + Math.cos(an) * r1, h.y + Math.sin(an) * r1);
-        }
-        ctx.stroke();
-        if (age < 0.38) {
-          ctx.fillStyle = 'rgba(255, 90, 100, .18)';
+        if (age < 0.53) {
+          ctx.fillStyle = 'rgba(255, 40, 60, .12)';
           ctx.fillRect(-20, -SKY - 20, WIDTH + 40, HEIGHT + SKY + 40);
         }
       }
@@ -5291,7 +5309,7 @@ html.jays-transparent-borders select {
     for (let c = 0; c < CONFIG.barrierCols; c++) {
       if (barrier.cells[r][c]) continue;
       barrier.cells[r][c] = 1;
-      barrier.lit[r][c] = r >= 1 && Math.random() < 0.05;
+      barrier.lit[r][c] = false;
       addBurst(barrier.x - totalWidth / 2 + c * CONFIG.barrierCellWidth + 9,
         barrier.top + r * CONFIG.barrierCellHeight + 4, '#ffe9a8', 2);
     }
@@ -6170,6 +6188,7 @@ html.jays-transparent-borders select {
     ctx.stroke();
     const totalWidth = CONFIG.barrierCols * CONFIG.barrierCellWidth;
     for (const barrier of entities.barriers) {
+      syncHouseLights(barrier);
       barrier.cells.forEach((row, r) => row.forEach((cell, col) => {
         if (!cell) return;
         const lit = barrier.lit && barrier.lit[r][col];
@@ -7977,6 +7996,7 @@ html.jays-transparent-borders select {
 
     const totalWidth = CONFIG.barrierCols * CONFIG.barrierCellWidth;
     for (const barrier of entities.barriers) {
+      syncHouseLights(barrier);
       barrier.cells.forEach((row, r) => row.forEach((cell, col) => {
         if (!cell) return;
         const lit = barrier.lit && barrier.lit[r][col];
