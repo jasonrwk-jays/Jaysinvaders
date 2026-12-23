@@ -5,8 +5,13 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.22 B";
+window.UPDATE_VERSION = "0.8.25 B";
+// Where to look for updates. Empty means the address the game was loaded from.
+window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.25 B", "Small improvements."],
+  ["0.8.24 B", "Small improvements."],
+  ["0.8.23 B", "New Green Phosphor and B&W Phosphor screen modes in Options."],
   ["0.8.22 B", "Softer alert sounds on warning screens."],
   ["0.8.21 B", "LED stays lit with the laser beam and pulses with the EMP wave."],
   ["0.8.20 B", "Laser and EMP phone flashes made longer so they show on the LED."],
@@ -213,6 +218,13 @@ h1{font-size:clamp(20px,3.4vw,32px);letter-spacing:.08em;margin:0;line-height:1.
 .stage{position:relative;display:grid;place-items:center;min-height:0;flex:1 1 auto}
 .stage canvas#game{position:relative;z-index:0}
 .stage.crt-on::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:12px;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 3px,rgba(0,0,0,.22) 4px,rgba(0,0,0,.22) 5px),radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.42) 100%);mix-blend-mode:multiply}
+/* GREEN PHOSPHOR / B&W PHOSPHOR: one-colour tube with a soft glow around everything bright */
+.stage.crt-green canvas#game,.stage.crt-green .crt-glow{filter:grayscale(1) sepia(1) hue-rotate(70deg) saturate(4) contrast(1.15) brightness(1.05)}
+.stage.crt-mono canvas#game,.stage.crt-mono .crt-glow{filter:grayscale(1) contrast(1.18) brightness(1.1)}
+.crt-glow{display:none;position:absolute;z-index:1;pointer-events:none;mix-blend-mode:screen;opacity:.85}
+.stage.crt-green .crt-glow{display:block;filter:blur(5px) grayscale(1) sepia(1) hue-rotate(70deg) saturate(5) brightness(1.3)}
+.stage.crt-mono .crt-glow{display:block;filter:blur(5px) grayscale(1) brightness(1.35)}
+.stage.crt-green::after,.stage.crt-mono::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:12px;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 2px,rgba(0,0,0,.22) 3px)}
 /* CRT OLD: heavily curved glass, flicker and glowing phosphor; OLD B&W is the same in monochrome */
 @keyframes crtFlicker{0%,100%{opacity:.03}6%{opacity:.14}9%{opacity:.04}20%{opacity:.09}33%{opacity:.02}47%{opacity:.16}52%{opacity:.05}68%{opacity:.11}81%{opacity:.03}92%{opacity:.13}}
 @keyframes crtRoll{0%{transform:translateY(-100%)}100%{transform:translateY(100%)}}
@@ -541,6 +553,9 @@ html.jays-transparent-borders select {
 
   // ---------------- Shared online high score table (Firebase Realtime Database) ----------------
   const DB_URL = 'https://jaysinvaders-default-rtdb.firebaseio.com';
+  const devGet = key => { try { return localStorage.getItem(key); } catch { return null; } };
+  const scoresOff = () => devGet('jaysScoreUpdates') === 'off';
+  window.jaysDefaultScoreUrl = DB_URL;
   const SHARED_KEY = 'jaysSharedBoard', QUEUE_KEY = 'jaysScoreQueue', SEEDED_KEY = 'jaysScoresSent';
   const SYNC_STATUS_KEY = 'jaysScoreSyncStatus';
   const readJson = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -557,12 +572,13 @@ html.jays-transparent-borders select {
   // Shared table (plus any scores still waiting to be sent). Before the first download, this phone's own table.
   function loadBoard() {
     const shared = readJson(SHARED_KEY);
-    if (!Array.isArray(shared)) return loadLocalBoard();
+    if (scoresOff() || !Array.isArray(shared)) return loadLocalBoard();
     const have = new Set(shared.map(r => r.id));
     return normalizeBoard(shared.concat((readJson(QUEUE_KEY) || []).filter(r => !have.has(r.id))));
   }
 
   function queueScore(row) {
+    if (scoresOff()) return; // scores made while updates are off are never uploaded
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     const queue = readJson(QUEUE_KEY) || [];
     queue.push({ id, name: row.name, score: row.score, wave: row.wave || 0 });
@@ -573,7 +589,7 @@ html.jays-transparent-borders select {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 10000);
     try {
-      return await fetch(DB_URL + path, {
+      return await fetch((devGet('jaysScoreUrl') || DB_URL) + path, {
         cache: 'no-store', signal: stop.signal, ...options,
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
       });
@@ -581,6 +597,7 @@ html.jays-transparent-borders select {
   };
 
   async function syncScores() {
+    if (scoresOff()) return;
     if (syncing) { syncAgain = true; return; }
     syncing = true;
     lastSync = Date.now();
@@ -1591,7 +1608,7 @@ html.jays-transparent-borders select {
   window.jaysOptions.flashlight = window.jaysOptions.flashlight !== false;
   // FLASH stays off until the player has answered the flash message (no camera request before that).
   try { if (!localStorage.getItem('jaysFlashAsked')) window.jaysOptions.flashlight = false; } catch {}
-  window.jaysCRTOrder = ['off', 'arcade', 'old', 'oldbw', 'oldbroken', 'oldbwbroken'];
+  window.jaysCRTOrder = ['off', 'arcade', 'old', 'oldbw', 'oldbroken', 'oldbwbroken', 'green', 'mono'];
   // Options remember the last setting they were left on (new players start on the defaults above).
   if (window.jaysOptions.optVer !== 5) { // one-time reset: every option goes to its default once, on every phone
     Object.assign(window.jaysOptions, { theme: 'blue', borders: false, crt: 'arcade', music: true, speech: 'medium', sound: 'normal', rumble: true, flashlight: false, optVer: 5 });
@@ -1609,6 +1626,33 @@ html.jays-transparent-borders select {
   window.jaysTheme?.setBorders(window.jaysOptions.borders);
   window.jaysSpeechOrder = SPEECH_ORDER;
 
+  // Phosphor glow: a small blurred copy of the game screen laid over it.
+  // It only runs while one of the phosphor modes is selected.
+  let glowFrame = 0;
+  function updateGlow(st) {
+    const game = st.querySelector('canvas#game');
+    const on = window.jaysOptions.crt === 'green' || window.jaysOptions.crt === 'mono';
+    cancelAnimationFrame(glowFrame);
+    if (!on || !game) return;
+    let glow = st.querySelector('.crt-glow');
+    if (!glow) {
+      glow = document.createElement('canvas');
+      glow.className = 'crt-glow';
+      glow.setAttribute('aria-hidden', 'true');
+      game.after(glow);
+    }
+    const g = glow.getContext('2d');
+    const draw = () => {
+      const w = Math.max(1, Math.round(game.width / 4)), h = Math.max(1, Math.round(game.height / 4));
+      if (glow.width !== w || glow.height !== h) { glow.width = w; glow.height = h; }
+      Object.assign(glow.style, { left: game.offsetLeft + 'px', top: game.offsetTop + 'px', width: game.offsetWidth + 'px', height: game.offsetHeight + 'px' });
+      g.clearRect(0, 0, w, h);
+      g.drawImage(game, 0, 0, w, h);
+      glowFrame = requestAnimationFrame(draw);
+    };
+    draw();
+  }
+
   const applyCRTFilter = () => {
     const st = document.querySelector('.stage');
     if (!st) return;
@@ -1617,6 +1661,9 @@ html.jays-transparent-borders select {
     st.classList.toggle('crt-old', m === 'old' || m === 'oldbroken');
     st.classList.toggle('crt-oldbw', m === 'oldbw' || m === 'oldbwbroken');
     st.classList.toggle('crt-broken', m === 'oldbroken' || m === 'oldbwbroken');
+    st.classList.toggle('crt-green', m === 'green');
+    st.classList.toggle('crt-mono', m === 'mono');
+    updateGlow(st);
     if (!st.querySelector('.crt-roll')) {
       const roll = document.createElement('div');
       roll.className = 'crt-roll';
@@ -2540,6 +2587,7 @@ html.jays-transparent-borders select {
       const mode = game.held;
       game.held = null;
       getAudioContext();
+      armDevTests();
       setMode(mode);
       return;
     }
@@ -2549,6 +2597,7 @@ html.jays-transparent-borders select {
     waveChime();
     collectFlash();
     startDelayTimer = 1.0;
+    armDevTests();
     setMode('starting');
   }
 
@@ -2560,7 +2609,9 @@ html.jays-transparent-borders select {
   }
 
   function resumeGame() {
-    if (game.mode === 'paused') setMode('playing');
+    if (game.mode !== 'paused') return;
+    armDevTests();
+    setMode('playing');
   }
 
   // Saved choice of which control row sits on top.
@@ -3750,7 +3801,8 @@ html.jays-transparent-borders select {
       m.slotY = 215 + (i % 2) * 42 + Math.random() * 10;
       m.fire = 0;
     });
-    aggro.kind = ['hail', 'lasers', 'swirl'][Math.floor(Math.random() * 3)];
+    aggro.kind = aggro.forced || ['hail', 'lasers', 'swirl'][Math.floor(Math.random() * 3)];
+    aggro.forced = null;
     aggro.hitCool = 0;
     if (aggro.kind === 'lasers') {
       const gaps = laserGaps(), order = [2, 1, 3, 0, 4];
@@ -3899,7 +3951,10 @@ html.jays-transparent-borders select {
         aggroAlarmSound();
         aggro.beep = 0.26;
       }
-      if (aggro.t <= 0) beginAssault(entities.aliens.filter(a => a.alive));
+      if (aggro.t <= 0) {
+        const alive = entities.aliens.filter(a => a.alive);
+        beginAssault(aggro.forced ? alive.slice(0, CONFIG.aggressionMaxAliens) : alive);
+      }
       return;
     }
 
@@ -5830,7 +5885,8 @@ html.jays-transparent-borders select {
   let chaseWave = 0; // at most one chase per wave
 
   function maybeStartChase(ab) {
-    if (ab.chased || chaseWave === game.wave || Math.random() > CHASE.chance) return false;
+    if (!devForceChase && (ab.chased || chaseWave === game.wave || Math.random() > CHASE.chance)) return false;
+    devForceChase = false;
     ab.chased = true;
     chaseWave = game.wave;
     const ship = entities.ship || { x: WIDTH / 2, y: 728 };
@@ -6886,6 +6942,78 @@ html.jays-transparent-borders select {
     ctx.restore();
   }
 
+  // Developer menu test modes: each runs once, 5 seconds into normal play, then switches itself off.
+  try { window.jaysDevTests = JSON.parse(localStorage.getItem('jaysDevTests')) || []; } catch { window.jaysDevTests = []; }
+  let devWait = 5, devForceChase = false;
+  // With a test switched on: flash TEST MODE, skip the opening and run the event straight away.
+  function armDevTests() {
+    if (window.jaysDemo || !window.jaysDevTests.length) return;
+    devWait = 0;
+    if (arc.intro || arc.openingSequence) {
+      Object.assign(arc, { intro: false, openingSequence: false, flyIn: false, flyT: 0, arrive: 0, notice: 0,
+        noticeDue: false, state: 'idle', t: 0, readyWave: 3 });
+      game.waveIntroTimer = 0;
+    }
+    document.getElementById('test-flash')?.remove();
+    const note = document.createElement('div');
+    note.id = 'test-flash';
+    note.textContent = 'TEST MODE';
+    note.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:2147483000;pointer-events:none;padding:14px 20px;background:#000;color:#ff5566;border:2px solid #ff5566;border-radius:10px;font:bold 24px monospace;letter-spacing:.12em;white-space:nowrap';
+    document.body.appendChild(note);
+    note.animate?.([{ opacity: 1 }, { opacity: .15 }, { opacity: 1 }], { duration: 400, iterations: 4 });
+    setTimeout(() => note.remove(), 1600);
+  }
+
+  function updateDevTests(dt) {
+    const tests = window.jaysDevTests;
+    if (window.jaysDemo) return; // the rolling demo must not use up the tests
+    if (devForceChase && !entities.abductor) devForceChase = false;
+    if (!tests.length) { devWait = 5; return; }
+    // Wait for any event already running to finish.
+    if (motherBlocked() || mother.state !== 'idle' || chase || devForceChase || !['idle', 'up'].includes(arc.state)) return;
+    devWait -= dt;
+    if (devWait > 0) return;
+    // Take the first test that can start now, so one that can't never holds up the rest.
+    const at = tests.findIndex(startDevTest);
+    if (at < 0) { devWait = 1; return; } // none possible yet: try again shortly
+    tests.splice(at, 1);
+    try { localStorage.setItem('jaysDevTests', JSON.stringify(tests)); } catch {}
+    devWait = 5;
+  }
+
+  // Starts one test mode; returns false if it could not start.
+  function startDevTest(name) {
+    const living = entities.aliens.filter(a => a.alive);
+    const free = living.filter(a => !a.swooping && !a.swapping && !a.dodge);
+    // These can't run under a raised shield, so take it down first.
+    if (arc.state === 'up' && ['abduction', 'chase', 'arc'].includes(name)) { arcState('idle'); arc.noAbduct = 0; }
+    let started = true;
+    if (name === 'mothership') {
+      motherPlanned = false;
+      Object.assign(mother, { state: 'warning', t: CONFIG.mothershipWarningDuration, beep: 0, wait: null });
+    } else if (name === 'swarm') {
+      started = living.length >= 12;
+      if (started) { rushPlanned = false; Object.assign(rush, { state: 'warning', t: 0, beep: 0, beepN: 0 }); }
+    } else if (name === 'cloak') Object.assign(cloak, { planned: false, state: 'warning', t: 0, beep: 0 });
+    else if (name.startsWith('assault-')) {
+      started = free.length >= 2;
+      if (started) Object.assign(aggro, { forced: name.slice(8), state: 'warning', t: CONFIG.aggressionWarningDuration, beep: 0, beepCount: 0 });
+    } else if (name === 'drone') { startDroneWarning(living); started = droneWarning > 0; }
+    else if (name === 'core') { startCoreEvent(); started = !!(entities.plane || entities.core); }
+    else if (name === 'abduction') started = tryStartAbduction();
+    else if (name === 'chase') { started = tryStartAbduction(); devForceChase = started; }
+    else if (name === 'swoop') { launchSwooper(free); started = !!entities.swooper; }
+    else if (name === 'formation') startFormationChange();
+    else if (name === 'reinforcements') {
+      living.slice(5).forEach(a => { a.alive = false; });
+      reinforcementCalled = true;
+      launchReinforcementFleet();
+    } else if (name === 'arc') { started = arc.state === 'idle'; if (started) arcState('inbound'); }
+    else if (name === 'rain') startRain(false);
+    else if (name === 'wind') startWind(false);
+    return started;
+  }
+
   function update(dt) {
     if (game.mode !== 'playing') return;
     if (chase) { updateChase(dt); return; }
@@ -6999,6 +7127,7 @@ html.jays-transparent-borders select {
       return;
     }
 
+    updateDevTests(dt);
     updateFallingAliens(dt);
     if (game.mode !== 'playing') {
       updateParticles(dt);
@@ -9355,7 +9484,7 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
         b.setAttribute('aria-label', 'sound ' + (broken ? 'broken' : 'normal'));
       } else if (opt === 'crt') {
         const m = window.jaysOptions.crt === true ? 'arcade' : window.jaysOptions.crt;
-        const labels = { off: 'NORMAL', arcade: 'ARCADE', old: 'OLD', oldbw: 'OLD B&W', oldbroken: 'OLD BROKEN', oldbwbroken: 'OLD BROKEN B&W' };
+        const labels = { off: 'NORMAL', arcade: 'ARCADE', old: 'OLD', oldbw: 'OLD B&W', oldbroken: 'OLD BROKEN', oldbwbroken: 'OLD BROKEN B&W', green: 'GREEN PHOSPHOR', mono: 'B&W PHOSPHOR' };
         b.textContent = labels[m] || 'NORMAL';
         b.setAttribute('aria-pressed', String(m !== 'off'));
         b.setAttribute('aria-label', 'screen ' + (labels[m] || 'NORMAL'));
@@ -9784,7 +9913,7 @@ main > .hint{display:none}
 <script>
 /* Ask the server for the newest version on opening and on returning to the app; reload if it differs. */
 (() => {
-  // Hidden switch: hold the OPTIONS heading for 5 seconds to turn auto updates on or off.
+  // Hidden developer menu: hold the OPTIONS heading for 5 seconds.
   const isOff = () => { try { return localStorage.getItem('jaysAutoUpdate') === 'off'; } catch { return false; } };
   // Tell sw.js too, so reopening the game keeps the saved copy while updates are off.
   const syncSw = async () => {
@@ -9795,32 +9924,144 @@ main > .hint{display:none}
     } catch (e) {}
   };
   syncSw();
+  const get = key => { try { return localStorage.getItem(key); } catch { return null; } };
+  const TESTS = [
+    ['mothership', 'MOTHERSHIP ATTACK'], ['swarm', 'SCREEN SWARM'], ['cloak', 'CLOAKED FLEET'],
+    ['assault-hail', 'ASSAULT: HAIL'], ['assault-lasers', 'ASSAULT: LASERS'], ['assault-swirl', 'ASSAULT: SWIRL'],
+    ['drone', 'ATTACK DRONE'], ['core', 'POWER CORE'], ['arc', 'ARC SHIELD DROP'],
+    ['abduction', 'ABDUCTION'], ['chase', 'SPACE CHASE'], ['swoop', 'SWOOP ATTACK'],
+    ['formation', 'FORMATION CHANGE'], ['reinforcements', 'REINFORCEMENTS'], ['rain', 'RAIN'], ['wind', 'WIND']
+  ];
+  let hide = 0;
+  const notify = text => {
+    let note = document.getElementById('update-note');
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'update-note';
+      note.setAttribute('role', 'status');
+      note.style.cssText = 'position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:2147483000;padding:16px 22px;background:#000;color:#fff;border:2px solid #fff;border-radius:10px;font:bold 16px monospace;white-space:nowrap;pointer-events:none';
+      document.body.appendChild(note);
+    }
+    note.textContent = text;
+    clearTimeout(hide);
+    hide = setTimeout(() => note.remove(), 2500);
+  };
+  // Make a copy of the game file with the saved URLs written into it and the next version number.
+  async function downloadBuild() {
+    try {
+      const res = await fetch(location.pathname + '?download=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error();
+      let text = await res.text();
+      const quoted = value => JSON.stringify(value).replace(/</g, '\\u003c');
+      const swap = (pattern, make) => {
+        if (!pattern.test(text)) throw new Error();
+        text = text.replace(pattern, make);
+      };
+      let next = '';
+      swap(/^window\.UPDATE_VERSION = "([^"]*)";/m, (line, version) => {
+        next = version.replace(/(\d+)(?=\D*$)/, n => Number(n) + 1);
+        return 'window.UPDATE_VERSION = ' + quoted(next) + ';';
+      });
+      swap(/^window\.UPDATE_HISTORY = \[/m, start => start + '\n  [' + quoted(next) + ', "Small improvements."],');
+      const updates = get('jaysUpdateUrl'), scores = get('jaysScoreUrl');
+      if (updates) swap(/^window\.JAYS_UPDATE_URL = .*;/m, () => 'window.JAYS_UPDATE_URL = ' + quoted(updates) + ';');
+      if (scores) swap(/^  const DB_URL = .*;/m, () => '  const DB_URL = ' + quoted(scores) + ';');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([text], { type: 'text/html' }));
+      link.download = 'index.html';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      notify('DOWNLOADED V' + next);
+    } catch (e) { notify('DOWNLOAD FAILED'); }
+  }
+  function openDevMenu() {
+    if (document.getElementById('dev-menu')) return;
+    const box = document.createElement('div');
+    box.id = 'dev-menu';
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147482500;overflow:auto;background:#3a0308;color:#ffe3e6;font:14px/1.4 monospace;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));touch-action:pan-y';
+    const panel = document.createElement('div');
+    panel.style.cssText = 'max-width:380px;margin:0 auto';
+    box.appendChild(panel);
+    const add = (tag, text, css, parent = panel) => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      el.style.cssText = css;
+      parent.appendChild(el);
+      return el;
+    };
+    const BUTTON = 'min-height:40px;padding:6px 12px;border:2px solid #ff5566;border-radius:8px;color:#fff;font:bold 13px monospace;cursor:pointer;';
+    const toggle = (label, isOn, flip, after) => {
+      const row = add('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0');
+      add('span', label, 'font-weight:bold', row);
+      const b = add('button', '', BUTTON + 'min-width:72px', row);
+      b.type = 'button';
+      const paint = () => { const on = isOn(); b.textContent = on ? 'ON' : 'OFF'; b.style.background = on ? '#d61f33' : '#1a0104'; b.setAttribute('aria-pressed', on); };
+      b.onclick = () => { try { flip(); } catch { notify('COULD NOT SAVE SETTING'); } paint(); after?.(); };
+      paint();
+    };
+    const urlField = (label, key, fallback, changed) => {
+      add('div', label, 'font-size:12px;opacity:.8');
+      const input = add('input', '', 'box-sizing:border-box;width:100%;margin:4px 0;padding:8px;background:#1a0104;color:#fff;border:1px solid #ff5566;border-radius:6px;font:12px monospace;user-select:text;-webkit-user-select:text');
+      input.type = 'url';
+      input.spellcheck = false;
+      input.value = get(key) || fallback;
+      const save = add('button', 'SAVE URL', BUTTON + 'background:#7a0f1c;margin-bottom:6px');
+      save.type = 'button';
+      save.onclick = () => {
+        const url = input.value.trim().replace(/\/+$/, '');
+        if (url && !/^https:\/\/\S+$/.test(url)) { notify('URL MUST START WITH https://'); return; }
+        try {
+          if (!url || url === fallback.replace(/\/+$/, '')) localStorage.removeItem(key);
+          else localStorage.setItem(key, url);
+          changed?.();
+        } catch { notify('COULD NOT SAVE SETTING'); return; }
+        input.value = url || fallback;
+        notify('URL SAVED');
+      };
+    };
+
+    add('h2', 'DEVELOPER MENU', 'margin:0 0 12px;text-align:center;color:#ff5566;letter-spacing:.12em;font-size:22px');
+    toggle('UPDATES', () => !isOff(), () => { localStorage.setItem('jaysAutoUpdate', isOff() ? 'on' : 'off'); syncSw(); });
+    urlField('Update URL', 'jaysUpdateUrl', window.JAYS_UPDATE_URL || location.origin + location.pathname);
+    toggle('HISCORE UPDATES', () => get('jaysScoreUpdates') !== 'off',
+      () => localStorage.setItem('jaysScoreUpdates', get('jaysScoreUpdates') === 'off' ? 'on' : 'off'));
+    urlField('Hiscore database URL', 'jaysScoreUrl', window.jaysDefaultScoreUrl, () => localStorage.removeItem('jaysSharedBoard'));
+
+    const dl = add('button', 'DOWNLOAD NEW INDEX.HTML', BUTTON + 'background:#d61f33;width:100%;margin-top:10px');
+    dl.type = 'button';
+    dl.onclick = () => downloadBuild();
+    add('div', 'A copy with your saved URLs written in and the version raised. Upload it to GitHub.', 'font-size:12px;opacity:.8;margin-top:4px');
+
+    add('h3', 'TEST MODES', 'margin:18px 0 4px;color:#ff5566;border-top:1px solid #ff5566;padding-top:12px');
+    add('div', 'Turning one on starts play and runs it straight away. It then turns off.', 'font-size:12px;opacity:.8');
+    for (const [id, label] of TESTS) {
+      toggle(label, () => window.jaysDevTests.includes(id), () => {
+        const list = window.jaysDevTests, at = list.indexOf(id);
+        if (at < 0) list.unshift(id); else list.splice(at, 1); // newest runs first
+        localStorage.setItem('jaysDevTests', JSON.stringify(list));
+      }, () => {
+        if (!window.jaysDevTests.includes(id)) return; // switched off: stay in the menu
+        // Close the developer menu and Options, then press START / CONTINUE.
+        close.onclick();
+        document.getElementById('options-back')?.click();
+        document.getElementById('start')?.click();
+      });
+    }
+    const idle = setInterval(() => window.jaysResetIdle?.(), 500); // no intro demo behind the menu
+    const close = add('button', 'CLOSE', BUTTON + 'background:#7a0f1c;width:100%;margin-top:16px');
+    close.type = 'button';
+    close.onclick = () => { clearInterval(idle); box.remove(); };
+    ['keydown', 'keyup', 'pointerdown', 'pointerup', 'click', 'touchstart'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
+    document.body.appendChild(box);
+  }
   const title = document.querySelector('#options h2');
   if (title) {
-    let hold = 0, hide = 0;
+    let hold = 0;
     title.style.cssText += ';touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none';
     const cancel = () => clearTimeout(hold);
-    const notify = text => {
-      let note = document.getElementById('update-note');
-      if (!note) {
-        note = document.createElement('div');
-        note.id = 'update-note';
-        note.setAttribute('role', 'status');
-        note.style.cssText = 'position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:2147483000;padding:16px 22px;background:#000;color:#fff;border:2px solid #fff;border-radius:10px;font:bold 16px monospace;white-space:nowrap;pointer-events:none';
-        document.body.appendChild(note);
-      }
-      note.textContent = text;
-      clearTimeout(hide);
-      hide = setTimeout(() => note.remove(), 2500);
-    };
     title.addEventListener('pointerdown', () => {
       cancel();
-      hold = setTimeout(() => {
-        const off = !isOff();
-        try { localStorage.setItem('jaysAutoUpdate', off ? 'off' : 'on'); }
-        catch { notify('COULD NOT SAVE SETTING'); return; }
-        syncSw().then(() => notify(off ? 'AUTO UPDATES: OFF' : 'AUTO UPDATES: ON'));
-      }, 5000);
+      hold = setTimeout(openDevMenu, 5000);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => title.addEventListener(t, cancel));
     title.addEventListener('contextmenu', e => e.preventDefault());
@@ -9831,11 +10072,13 @@ main > .hint{display:none}
     if (isOff() || busy || document.hidden || !['ready', undefined].includes(window.jaysMode)) return;   // never during a game
     busy = true;
     try {
-      const res = await fetch('index.html?check=' + Date.now(), { cache: 'no-store' });
+      const custom = get('jaysUpdateUrl') || window.JAYS_UPDATE_URL;
+      const source = custom || 'index.html';
+      const res = await fetch(source + (source.includes('?') ? '&' : '?') + 'check=' + Date.now(), { cache: 'no-store' });
       const found = res.ok && (await res.text()).match(/window\.UPDATE_VERSION\s*=\s*"([^"]*)"/);
       if (found && found[1] !== window.UPDATE_VERSION && sessionStorage.getItem('jaysReloaded') !== found[1]) {
         sessionStorage.setItem('jaysReloaded', found[1]);       // one try per version, so it cannot loop
-        location.replace(location.pathname + '?v=' + encodeURIComponent(found[1]));
+        location.replace((custom || location.pathname) + '?v=' + encodeURIComponent(found[1]));
       }
     } catch (e) {}                                              // offline: carry on with this copy
     busy = false;
