@@ -332,10 +332,10 @@ html.jays-transparent-borders select {
 #pwa-tools button:hover,#pwa-tools button:active{opacity:1}
 </style>
 </head>
-<body><main>
+<body><div id="boot-cover" style="position:fixed;inset:0;z-index:100000;background:#000"></div><script>document.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById('boot-cover')?.remove())));</script><main>
 <header><h1>JAYS INVADERS <span style="color:#ff3b4f;text-shadow:0 0 18px #c4001a">ADVANCED</span></h1><div class="stats"><span>SCORE <b id="score">000000</b></span><span>HI-SCORE <b id="hiscore">000000</b></span><span>WAVE <b id="wave">01</b></span><span>SHIELD LEVEL <b id="lives"><span class="shields shield-green"><span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span><span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span><span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span></span></b></span><span>CIVILIANS <b id="civs">10</b></span></div></header>
 <div class="stage"><canvas id="game" width="900" height="970" role="img" aria-label="Jays Invaders Advanced game area"></canvas>
-<div class="overlay menu-field" id="overlay"><div><h2>DEFEND EARTH</h2><p>Destroy the Alien fleets. Watch for Kamikazes and Agressive waves. Aliens shift formation and dodge your shots. Use power cores and air drops. POWER CORE RECHARGES EMP and SHIELD.</p><div class="hs-menu">HI-SCORE <b class="hs-name">---</b><b>000000</b></div><button class="primary" id="start" type="button">▶ START GAME</button></div></div></div>
+<div class="overlay menu-field" id="overlay"><div><h2>DEFEND EARTH</h2><p>Destroy the Alien fleets. Watch for Kamikazes and Aggressive waves. Aliens shift formation and dodge your shots. Use power cores and air drops. POWER CORE RECHARGES EMP and SHIELD.</p><div class="hs-menu">HI-SCORE <b class="hs-name">---</b><b>000000</b></div><button class="primary" id="start" type="button">▶ START GAME</button></div></div></div>
 <div style="position:relative;flex-shrink:0">
 <div id="guide"></div>
 <div class="toolbar">
@@ -9981,7 +9981,8 @@ main > .hint{display:none}
     hide = setTimeout(() => note.remove(), 2500);
   };
   // Make a copy of the game file with the saved URLs written into it and the next version number.
-  async function downloadBuild() {
+  const nextVersion = v => v.replace(/(\d+)(?=\D*$)/, n => Number(n) + 1);
+  async function downloadBuild(version, notes) {
     try {
       const res = await fetch(location.pathname + '?download=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) throw new Error();
@@ -9991,12 +9992,9 @@ main > .hint{display:none}
         if (!pattern.test(text)) throw new Error();
         text = text.replace(pattern, make);
       };
-      let next = '';
-      swap(/^window\.UPDATE_VERSION = "([^"]*)";/m, (line, version) => {
-        next = version.replace(/(\d+)(?=\D*$)/, n => Number(n) + 1);
-        return 'window.UPDATE_VERSION = ' + quoted(next) + ';';
-      });
-      swap(/^window\.UPDATE_HISTORY = \[/m, start => start + '\n  [' + quoted(next) + ', "Small improvements."],');
+      const next = version || nextVersion(window.UPDATE_VERSION);
+      swap(/^window\.UPDATE_VERSION = "([^"]*)";/m, () => 'window.UPDATE_VERSION = ' + quoted(next) + ';');
+      swap(/^window\.UPDATE_HISTORY = \[/m, start => start + '\n  [' + quoted(next) + ', ' + quoted(notes || 'Small improvements.') + '],');
       const updates = get('jaysUpdateUrl'), scores = get('jaysScoreUrl');
       if (updates) swap(/^window\.JAYS_UPDATE_URL = .*;/m, () => 'window.JAYS_UPDATE_URL = ' + quoted(updates) + ';');
       if (scores) swap(/^  const DB_URL = .*;/m, () => '  const DB_URL = ' + quoted(scores) + ';');
@@ -10055,18 +10053,34 @@ main > .hint{display:none}
     };
 
     const head = add('h2', 'DEVELOPER MENU', 'margin:0 0 12px;text-align:center;color:#ff5566');
+    const section = text => add('h3', text, 'margin:18px 0 8px;text-align:center;color:#ff5566;border-top:1px solid #ff5566;padding-top:12px');
+    section('UPDATES AND HI SCORES');
     toggle('UPDATES', () => !isOff(), () => { localStorage.setItem('jaysAutoUpdate', isOff() ? 'on' : 'off'); syncSw(); });
     urlField('Update URL', 'jaysUpdateUrl', window.JAYS_UPDATE_URL || location.origin + location.pathname);
     toggle('HISCORE UPDATES', () => get('jaysScoreUpdates') !== 'off',
       () => localStorage.setItem('jaysScoreUpdates', get('jaysScoreUpdates') === 'off' ? 'on' : 'off'));
     urlField('Hiscore database URL', 'jaysScoreUrl', window.jaysDefaultScoreUrl, () => localStorage.removeItem('jaysSharedBoard'));
 
+    const FIELD = 'box-sizing:border-box;width:100%;margin:4px 0;padding:8px;background:#1a0104;color:#fff;border:1px solid #ff5566;border-radius:6px;font:12px monospace;user-select:text;-webkit-user-select:text';
+    section("VERSION AND WHAT'S NEW");
+    add('div', 'New version number', 'font-size:12px;opacity:.8');
+    const verInput = add('input', '', FIELD);
+    verInput.value = nextVersion(window.UPDATE_VERSION);
+    add('div', "What's new text", 'font-size:12px;opacity:.8');
+    const notesInput = add('textarea', '', FIELD + ';min-height:90px;resize:vertical');
+    notesInput.placeholder = 'Small improvements.';
+
     const dl = add('button', 'DOWNLOAD NEW INDEX.HTML', BUTTON + 'background:#d61f33;width:100%;margin-top:10px');
     dl.type = 'button';
-    dl.onclick = () => downloadBuild();
-    add('div', 'A copy with your saved URLs written in and the version raised. Upload it to GitHub.', 'font-size:12px;opacity:.8;margin-top:4px');
+    dl.onclick = () => {
+      const version = verInput.value.trim();
+      if (!/^[\w. -]+$/.test(version)) { notify('CHECK VERSION NUMBER'); return; }
+      if (window.UPDATE_HISTORY.some(h => h[0] === version)) { notify('VERSION ALREADY USED'); return; }
+      downloadBuild(version, notesInput.value.trim());
+    };
+    add('div', 'A copy with your saved URLs, version number and text written in. Upload it to GitHub.', 'font-size:12px;opacity:.8;margin-top:4px');
 
-    add('h3', 'TEST MODES', 'margin:18px 0 4px;color:#ff5566;border-top:1px solid #ff5566;padding-top:12px');
+    section('TEST MODES');
     add('div', 'Press RUN to start that test. Returns here when finished.', 'font-size:12px;opacity:.8');
     for (const [id, label] of TESTS) {
       const row = add('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0');
