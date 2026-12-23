@@ -5,13 +5,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.35 B";
+window.UPDATE_VERSION = "0.8.36 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
-  ["0.8.35 B", "Small improvements."],
-  ["0.8.33 B", "Developer menu can upload a release to GitHub."],
-  ["0.8.32 B", "Uses less data when checking for updates. Online scores stay visible with hiscore updates off."],
+  ["0.8.36 B", "Small improvements."],
   ["0.8.31 B", "Developer test modes use a RUN button instead of ON/OFF."],
 ];
 /* ============================================ */
@@ -552,12 +550,7 @@ html.jays-transparent-borders select {
   // Shared table (plus any scores still waiting to be sent). Before the first download, this phone's own table.
   function loadBoard() {
     const shared = readJson(SHARED_KEY);
-    if (!Array.isArray(shared)) return loadLocalBoard();
-    if (scoresOff()) { // keep the last downloaded list, plus this phone's newer scores
-      const key = r => r.name + '|' + Number(r.score) + '|' + (Number(r.wave) || 0);
-      const seen = new Set(shared.map(key));
-      return normalizeBoard(shared.concat(loadLocalBoard().filter(r => !seen.has(key(r)))));
-    }
+    if (scoresOff() || !Array.isArray(shared)) return loadLocalBoard();
     const have = new Set(shared.map(r => r.id));
     return normalizeBoard(shared.concat((readJson(QUEUE_KEY) || []).filter(r => !have.has(r.id))));
   }
@@ -9670,13 +9663,6 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
     window.jaysDrawMenuFlyby(g, cv.width, cv.height, t);
     requestAnimationFrame(draw);
   }
-  // Red U / H under the version when updates or hi-score updates are switched off.
-  window.jaysPaintFlags = () => {
-    const el = overlay.querySelector('.home-flags');
-    if (!el) return;
-    const off = key => { try { return localStorage.getItem(key) === 'off'; } catch { return false; } };
-    el.textContent = [off('jaysAutoUpdate') && 'U', off('jaysScoreUpdates') && 'H'].filter(Boolean).join('  ');
-  };
   function sync() {
     const start = overlay.querySelector('#start');
     const over = window.jaysMode === 'over' || window.jaysMode === 'entry';
@@ -9692,13 +9678,8 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
         ver.className = 'home-version';
         ver.textContent = 'V' + window.UPDATE_VERSION;
         title.appendChild(ver);
-        const flags = document.createElement('div');
-        flags.className = 'home-flags';
-        flags.style.cssText = 'color:#ff3b4f;font-size:14px;white-space:pre;text-shadow:none';
-        title.appendChild(flags);
       }
       box.prepend(title);
-      window.jaysPaintFlags();
       if (start) {
         const instrBtn = document.createElement('button');
         instrBtn.id = 'instr-open'; instrBtn.type = 'button'; instrBtn.textContent = 'INSTRUCTIONS';
@@ -10002,7 +9983,8 @@ main > .hint{display:none}
   };
   // Make a copy of the game file with the saved URLs written into it and the next version number.
   const nextVersion = v => v.replace(/(\d+)(?=\D*$)/, n => Number(n) + 1);
-  async function buildGame(version, notes) {
+  async function downloadBuild(version, notes) {
+    try {
       const res = await fetch(location.pathname + '?download=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) throw new Error();
       let text = await res.text();
@@ -10017,44 +9999,13 @@ main > .hint{display:none}
       const updates = get('jaysUpdateUrl'), scores = get('jaysScoreUrl');
       if (updates) swap(/^window\.JAYS_UPDATE_URL = .*;/m, () => 'window.JAYS_UPDATE_URL = ' + quoted(updates) + ';');
       if (scores) swap(/^  const DB_URL = .*;/m, () => '  const DB_URL = ' + quoted(scores) + ';');
-      return { text, next };
-  }
-  async function downloadBuild(version, notes) {
-    try {
-      const { text, next } = await buildGame(version, notes);
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([text], { type: 'text/html' }));
       link.download = 'index.html';
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-      const info = document.createElement('a');
-      info.href = URL.createObjectURL(new Blob([JSON.stringify({ version: next })], { type: 'application/json' }));
-      info.download = 'version.json';
-      info.click();
-      setTimeout(() => URL.revokeObjectURL(info.href), 10000);
       notify('DOWNLOADED V' + next);
     } catch (e) { notify('DOWNLOAD FAILED'); }
-  }
-  // Commit index.html and version.json to GitHub in one go. The token stays on this device, never in the game file.
-  async function uploadBuild(version, notes, repo, dir, token) {
-    const { text, next } = await buildGame(version, notes);
-    const api = async (path, body, method) => {
-      const res = await fetch('https://api.github.com/repos/' + repo + path, {
-        method: method || (body ? 'POST' : 'GET'), cache: 'no-store',
-        headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
-        body: body && JSON.stringify(body) });
-      const data = await res.json();
-      if (!res.ok) throw new Error('GitHub said ' + res.status + ': ' + data.message);
-      return data;
-    };
-    const branch = (await api('')).default_branch;
-    const head = (await api('/git/ref/heads/' + branch)).object.sha;
-    const base = (await api('/git/commits/' + head)).tree.sha;
-    const entry = (name, content) => ({ path: (dir ? dir + '/' : '') + name, mode: '100644', type: 'blob', content });
-    const tree = await api('/git/trees', { base_tree: base, tree: [entry('index.html', text), entry('version.json', JSON.stringify({ version: next }) + '\n')] });
-    const commit = await api('/git/commits', { message: 'Release ' + next, tree: tree.sha, parents: [head] });
-    await api('/git/refs/heads/' + branch, { sha: commit.sha }, 'PATCH');
-    return next;
   }
   function openDevMenu() {
     if (document.getElementById('dev-menu')) return;
@@ -10078,7 +10029,7 @@ main > .hint{display:none}
       const b = add('button', '', BUTTON + 'min-width:72px', row);
       b.type = 'button';
       const paint = () => { const on = isOn(); b.textContent = on ? 'ON' : 'OFF'; b.style.background = on ? '#d61f33' : '#1a0104'; b.setAttribute('aria-pressed', on); };
-      b.onclick = () => { try { flip(); } catch { notify('COULD NOT SAVE SETTING'); } paint(); after?.(); window.jaysPaintFlags?.(); };
+      b.onclick = () => { try { flip(); } catch { notify('COULD NOT SAVE SETTING'); } paint(); after?.(); };
       paint();
     };
     const urlField = (label, key, fallback, changed) => {
@@ -10130,40 +10081,6 @@ main > .hint{display:none}
     };
     add('div', 'A copy with your saved URLs, version number and text written in. Upload it to GitHub.', 'font-size:12px;opacity:.8;margin-top:4px');
 
-    section('UPLOAD TO GITHUB');
-    const field = (label, key, type) => {
-      add('div', label, 'font-size:12px;opacity:.8');
-      const input = add('input', '', FIELD);
-      input.type = type;
-      input.spellcheck = false;
-      input.autocapitalize = 'off';
-      input.value = get(key) || '';
-      return input;
-    };
-    const repoInput = field('Repository (username/name)', 'upl-repo', 'text');
-    const dirInput = field('Folder (blank for the top level)', 'upl-dir', 'text');
-    const tokenInput = field('GitHub token (saved on this device)', 'upl-token', 'password');
-    const send = add('button', 'UPLOAD TO GITHUB', BUTTON + 'width:100%;background:#d61f33;margin-top:6px');
-    send.type = 'button';
-    const status = add('div', 'Uses the version number and text above.', 'font-size:12px;margin-top:4px;overflow-wrap:anywhere');
-    send.onclick = async () => {
-      const version = verInput.value.trim(), repo = repoInput.value.trim(), token = tokenInput.value.trim();
-      const dir = dirInput.value.trim().replace(/^\/+|\/+$/g, '');
-      if (!/^[\w. -]+$/.test(version)) { status.textContent = 'Check the version number.'; return; }
-      if (window.UPDATE_HISTORY.some(h => h[0] === version)) { status.textContent = 'That version number is already used.'; return; }
-      if (!repo || !token) { status.textContent = 'Enter your repository and token.'; return; }
-      send.disabled = true;
-      status.textContent = 'Uploading ' + version + '…';
-      try {
-        await uploadBuild(version, notesInput.value.trim(), repo, dir, token);
-        try { localStorage.setItem('upl-repo', repo); localStorage.setItem('upl-dir', dir); localStorage.setItem('upl-token', token); } catch {}
-        status.textContent = 'Uploaded ' + version + '. GitHub can take a minute or two to show it.';
-      } catch (e) {
-        status.textContent = 'Upload failed. ' + (e.message || 'Could not read the game file.');
-        send.disabled = false;
-      }
-    };
-
     section('TEST MODES');
     add('div', 'Press RUN to start that test. Returns here when finished.', 'font-size:12px;opacity:.8');
     for (const [id, label] of TESTS) {
@@ -10212,33 +10129,18 @@ main > .hint{display:none}
     title.addEventListener('contextmenu', e => e.preventDefault());
   }
   if (!location.protocol.startsWith('http')) return;
-  let busy = false, fullChecked = false;
-  const bust = url => url + (url.includes('?') ? '&' : '?') + 'check=' + Date.now();
-  // Read the small version.json next to the game. If it is missing, read the whole game, once per opening only.
-  async function latestVersion(source) {
-    try {
-      const base = new URL(source, location.href);
-      if (!base.pathname.split('/').pop().includes('.') && !base.pathname.endsWith('/')) base.pathname += '/';
-      const res = await fetch(bust(new URL('version.json', base).href), { cache: 'no-store' });
-      const version = res.ok && (await res.json()).version;
-      if (typeof version === 'string' && version) return version;
-    } catch (e) {}
-    if (fullChecked) return null;
-    const res = await fetch(bust(source), { cache: 'no-store' });
-    if (!res.ok) return null;
-    const found = (await res.text()).match(/window\.UPDATE_VERSION\s*=\s*"([^"]*)"/);
-    fullChecked = true;
-    return found && found[1];
-  }
+  let busy = false;
   async function check() {
     if (isOff() || busy || document.hidden || !['ready', undefined].includes(window.jaysMode)) return;   // never during a game
     busy = true;
     try {
       const custom = get('jaysUpdateUrl') || window.JAYS_UPDATE_URL;
-      const latest = await latestVersion(custom || 'index.html');
-      if (latest && latest !== window.UPDATE_VERSION && sessionStorage.getItem('jaysReloaded') !== latest) {
-        sessionStorage.setItem('jaysReloaded', latest);       // one try per version, so it cannot loop
-        location.replace((custom || location.pathname) + '?v=' + encodeURIComponent(latest));
+      const source = custom || 'index.html';
+      const res = await fetch(source + (source.includes('?') ? '&' : '?') + 'check=' + Date.now(), { cache: 'no-store' });
+      const found = res.ok && (await res.text()).match(/window\.UPDATE_VERSION\s*=\s*"([^"]*)"/);
+      if (found && found[1] !== window.UPDATE_VERSION && sessionStorage.getItem('jaysReloaded') !== found[1]) {
+        sessionStorage.setItem('jaysReloaded', found[1]);       // one try per version, so it cannot loop
+        location.replace((custom || location.pathname) + '?v=' + encodeURIComponent(found[1]));
       }
     } catch (e) {}                                              // offline: carry on with this copy
     busy = false;
