@@ -10798,7 +10798,9 @@ main>div[style*="relative"] .touch-row{gap:12px}
     const c = canvas.getBoundingClientRect();
     const above = c.top - head.getBoundingClientRect().bottom;
     const below = bar.getBoundingClientRect().top - c.bottom;
-    stage.style.top = Math.max(0, Math.round((below - above) / 2)) + 'px';
+    const mid = Math.max(0, Math.round((below - above) / 2));
+    /* Unfolded only: nudge the play area up very slightly. */
+    stage.style.top = (matchMedia('(min-width:600px)').matches ? Math.max(-4, mid - 4) : mid) + 'px';
   }
   const later = () => requestAnimationFrame(centre);
   if (window.ResizeObserver) { const o = new ResizeObserver(later); [head, canvas, bar.parentElement, head.parentElement].forEach(e => o.observe(e)); }
