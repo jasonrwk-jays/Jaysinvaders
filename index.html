@@ -5,10 +5,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.38 B";
+window.UPDATE_VERSION = "0.8.39 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.39 B", "Small improvements."],
   ["0.8.38 B", "Developer menu can upload a chosen file."],
   ["0.8.37 B", "Small improvements."],
   ["0.8.36 B", "Keeps a backup of the upload details."],
@@ -10129,7 +10130,7 @@ main > .hint{display:none}
     const notesInput = add('textarea', '', FIELD + ';min-height:90px;resize:vertical');
     notesInput.placeholder = 'Small improvements.';
 
-    const dl = add('button', 'DOWNLOAD NEW INDEX.HTML', BUTTON + 'background:#d61f33;width:100%;margin-top:10px');
+    const dl = add('button', 'DOWNLOAD A COPY', BUTTON + 'background:#d61f33;width:100%;margin-top:10px');
     dl.type = 'button';
     dl.onclick = () => {
       const version = verInput.value.trim();
@@ -10137,9 +10138,9 @@ main > .hint{display:none}
       if (window.UPDATE_HISTORY.some(h => h[0] === version)) { notify('VERSION ALREADY USED'); return; }
       downloadBuild(version, notesInput.value.trim());
     };
-    add('div', 'A copy with your saved URLs, version number and text written in. Upload it to GitHub.', 'font-size:12px;opacity:.8;margin-top:4px');
+    add('div', 'Saves a copy to this device. Nothing is published.', 'font-size:12px;opacity:.8;margin-top:4px');
 
-    section('UPLOAD TO GITHUB');
+    section('GITHUB');
     // Second copy of the upload details in IndexedDB, used to refill the boxes if they come up blank.
     const backup = (mode, run) => new Promise(done => {
       try {
@@ -10175,31 +10176,39 @@ main > .hint{display:none}
     const repoInput = field('Repository (username/name)', 'upl-repo', 'text');
     const dirInput = field('Folder (blank for the top level)', 'upl-dir', 'text');
     const tokenInput = field('GitHub token (saved on this device)', 'upl-token', 'password');
-    add('div', 'Changed index.html (optional)', 'font-size:12px;opacity:.8');
-    const fileInput = add('input', '', FIELD);
+    const publishButton = label => {
+      const b = add('button', label, BUTTON + 'width:100%;background:#d61f33;margin-top:10px');
+      b.type = 'button';
+      return b;
+    };
+    const send = publishButton('PUBLISH TO GITHUB');
+    add('div', 'Publishes the game that is already online again. No file needed.', 'font-size:12px;opacity:.8;margin-top:4px');
+    const fileInput = add('input', '', 'display:none');
     fileInput.type = 'file';
     fileInput.accept = '.html';
-    add('div', 'Choose a file to upload your changes. Leave empty to re-release the game already online.', 'font-size:12px;opacity:.8');
-    const send = add('button', 'UPLOAD TO GITHUB', BUTTON + 'width:100%;background:#d61f33;margin-top:6px');
-    send.type = 'button';
-    const status = add('div', 'Uses the version number and text above.', 'font-size:12px;margin-top:4px;overflow-wrap:anywhere');
-    send.onclick = async () => {
+    const sendFile = publishButton('PUBLISH UPDATED FILE TO GITHUB');
+    add('div', 'Choose your new index.html and it publishes straight away.', 'font-size:12px;opacity:.8;margin-top:4px');
+    const status = add('div', 'Publishes with the version number and What\'s New text above.', 'font-size:12px;margin-top:4px;overflow-wrap:anywhere');
+    const publish = async chosen => {
       const version = verInput.value.trim(), repo = repoInput.value.trim(), token = tokenInput.value.trim();
       const dir = dirInput.value.trim().replace(/^\/+|\/+$/g, '');
       if (!/^[\w. -]+$/.test(version)) { status.textContent = 'Check the version number.'; return; }
       if (window.UPDATE_HISTORY.some(h => h[0] === version)) { status.textContent = 'That version number is already used.'; return; }
       if (!repo || !token) { status.textContent = 'Enter your repository and token.'; return; }
-      send.disabled = true;
+      send.disabled = sendFile.disabled = true;
       status.textContent = 'Uploading ' + version + '…';
       try {
-        await uploadBuild(version, notesInput.value.trim(), repo, dir, token, fileInput.files[0]);
+        await uploadBuild(version, notesInput.value.trim(), repo, dir, token, chosen);
         try { localStorage.setItem('upl-repo', repo); localStorage.setItem('upl-dir', dir); localStorage.setItem('upl-token', token); } catch {}
         status.textContent = 'Uploaded ' + version + '. GitHub can take a minute or two to show it.';
       } catch (e) {
         status.textContent = 'Upload failed. ' + (e.message || 'That is not a game file, or it could not be read.');
-        send.disabled = false;
+        send.disabled = sendFile.disabled = false;
       }
     };
+    send.onclick = () => publish();
+    sendFile.onclick = () => { fileInput.value = ''; fileInput.click(); };
+    fileInput.onchange = () => { if (fileInput.files[0]) publish(fileInput.files[0]); };
 
     section('TEST MODES');
     add('div', 'Press RUN to start that test. Returns here when finished.', 'font-size:12px;opacity:.8');
