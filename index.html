@@ -37,11 +37,10 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.42 B";
+window.UPDATE_VERSION = "0.8.40 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
-  ["0.8.42 B", "Improvements to user interface.\n\nImprovements to speed.\n\nPop up viewer added top options screen setting."],
   ["0.8.40 B", "OK after installing now reminds you to play from the installed icon."],
   ["0.8.39 B", "Not Now on the install screen goes full screen."],
   ["0.8.38 B", "Developer menu can upload a chosen file."],
@@ -895,11 +894,14 @@ html.jays-transparent-borders select {
   };
   let droneCooldown = 90;
   let droneWarning = 0;
+  let dronePostWarning = 0;
   let droneBeep = 0;
   let droneBeepCount = 0;
   let droneAlien = null;
   let coreCooldown = 70;
   let coreWarning = 0;
+  let corePostWarning = 0;
+  let coreEventPending = false;
   let coreBeep = 0;
   let coreBeepCount = 0;
   let coreCatchFlash = 0;
@@ -2155,6 +2157,8 @@ html.jays-transparent-borders select {
     return CONFIG.swoopIntervalMin + Math.random() * (CONFIG.swoopIntervalMax - CONFIG.swoopIntervalMin);
   }
 
+  const gameEventOn = id => window.jaysEventEnabled ? window.jaysEventEnabled(id) : true;
+
   function nextCoreDelay() {
     return CONFIG.coreIntervalMin + Math.random() * (CONFIG.coreIntervalMax - CONFIG.coreIntervalMin);
   }
@@ -2172,7 +2176,7 @@ html.jays-transparent-borders select {
   }
 
   function createFormation() {
-    reinforcementEligible = Math.random() < 0.28; // occasional surprise fleet, not every wave
+    reinforcementEligible = gameEventOn('reinforcements') && Math.random() < 0.28; // occasional surprise fleet, not every wave
     reinforcementCalled = false;
     split.shots = 0;
     split.x = null;
@@ -2186,9 +2190,9 @@ html.jays-transparent-borders select {
     aggro.state = 'idle';
     aggro.members = [];
     aggro.wait = null;
-    resetRush(game.wave >= RUSH.minWave && Math.random() < RUSH.chance);
-    aggroPlanned = game.wave >= 2 && Math.random() < CONFIG.aggressionWaveChance + 0.15;
-    resetCloak(game.wave >= 2 && Math.random() < CONFIG.aggressionWaveChance);
+    resetRush(gameEventOn('swarm') && game.wave >= RUSH.minWave && Math.random() < RUSH.chance);
+    aggroPlanned = ['assault-hail','assault-lasers','assault-swirl'].some(gameEventOn) && game.wave >= 2 && Math.random() < CONFIG.aggressionWaveChance + 0.15;
+    resetCloak(gameEventOn('cloak') && game.wave >= 2 && Math.random() < CONFIG.aggressionWaveChance);
     const totalAliens = 50;
     const armoredCount = Math.round(totalAliens * CONFIG.doubleHitAlienChance);
     const indices = Array.from({ length: totalAliens }, (_, idx) => idx);
@@ -2233,7 +2237,7 @@ html.jays-transparent-borders select {
     mother.state = 'idle';
     mother.ship = null;
     mother.wait = null;
-    motherPlanned = game.wave >= CONFIG.mothershipMinWave && Math.random() < CONFIG.mothershipWaveChance;
+    motherPlanned = gameEventOn('mothership') && game.wave >= CONFIG.mothershipMinWave && Math.random() < CONFIG.mothershipWaveChance;
     formationCooldown = nextFormationDelay();
     droneCooldown = nextDroneDelay();
     entities.abductor = null;
@@ -2279,6 +2283,25 @@ html.jays-transparent-borders select {
 
   function resetGame() {
     game.held = null; // a fresh game replaces any game on hold
+    // A fresh developer test must never inherit the previous test's event state.
+    if (typeof devTestActive !== 'undefined') {
+      devTestActive = null;
+      devTestSeenActive = false;
+      devForceChase = false;
+    }
+    Object.assign(mother, { state: 'idle', t: 0, wait: null, beep: 0, ship: null });
+    motherPlanned = false;
+    resetCloak(false);
+    Object.assign(aggro, { state: 'idle', phase: '', t: 0, wait: null, beep: 0, beepCount: 0, members: [] });
+    aggroPlanned = false;
+    resetRush(false);
+    formation.morph = null;
+    formation.warn = null;
+    droneWarning = dronePostWarning = droneBeep = droneBeepCount = 0;
+    droneAlien = null;
+    entities.drone = null;
+    reinforcementCalled = false;
+    reinforcementEligible = false;
     resetLaser();
     chase = null;
     chaseWave = 0;
@@ -3351,8 +3374,8 @@ html.jays-transparent-borders select {
   function advanceWave() {
     game.wave++;
     if (laser.charge < 1) rollLaserRate(); // new round: new random charge time
-    if (game.wave >= RAIN_MIN_WAVE && !rain.active && Math.random() < 0.1) startRain(false);
-    if (game.wave >= RAIN_MIN_WAVE && !wind.active && Math.random() < 0.1) startWind(false);
+    if (gameEventOn('rain') && game.wave >= RAIN_MIN_WAVE && !rain.active && Math.random() < 0.1) startRain(false);
+    if (gameEventOn('wind') && game.wave >= RAIN_MIN_WAVE && !wind.active && Math.random() < 0.1) startWind(false);
     game.pendingBoost = game.hitsTaken > 0;
     game.shieldHitTimer = 0;
     game.oneUpTimer = 0;
@@ -3405,7 +3428,7 @@ html.jays-transparent-borders select {
       if (!Number.isFinite(alien.fy)) alien.fy = 0;
     }
     let living = entities.aliens.filter(alien => alien.alive);
-    if (reinforcementEligible && !reinforcementCalled && living.length >= 2 && living.length <= 5) {
+    if (gameEventOn('reinforcements') && reinforcementEligible && !reinforcementCalled && living.length >= 2 && living.length <= 5) {
       reinforcementCalled = true;
       launchReinforcementFleet();
       living = entities.aliens.filter(alien => alien.alive);
@@ -3479,7 +3502,7 @@ html.jays-transparent-borders select {
     // Final safety clamp every step (also centres a too-wide formation).
     clampFleetToScreen();
 
-    if (!entities.swooper && mother.state === 'idle' && rush.state === 'idle') {
+    if (gameEventOn('swoop') && !entities.swooper && mother.state === 'idle' && rush.state === 'idle') {
       swoopCooldown -= dt;
       if (swoopCooldown <= 0) {
         const availableForSwoop = living.filter(alien => !alien.swooping && !alien.swapping);
@@ -3487,8 +3510,8 @@ html.jays-transparent-borders select {
       }
     }
 
-    if (living.length > 5) swapCooldown -= dt;
-    if (swapCooldown <= 0) {
+    if (gameEventOn('formation') && living.length > 5) swapCooldown -= dt;
+    if (gameEventOn('formation') && swapCooldown <= 0) {
       if (formation.morph || formation.warn || mother.state !== 'idle' || rush.state !== 'idle') {
         swapCooldown = 0.5;
       } else {
@@ -3533,6 +3556,7 @@ html.jays-transparent-borders select {
     }
     droneAlien = pool[Math.floor(Math.random() * pool.length)];
     droneWarning = CONFIG.droneWarningDuration;
+    dronePostWarning = 0;
     droneBeep = 0;
     droneBeepCount = 0;
   }
@@ -3585,7 +3609,7 @@ html.jays-transparent-borders select {
   }
 
   function updateDrone(dt) {
-    if (!entities.drone && droneWarning <= 0 && coreWarning <= 0 && aggro.state === 'idle' && rush.state === 'idle') {
+    if (gameEventOn('drone') && !entities.drone && droneWarning <= 0 && coreWarning <= 0 && aggro.state === 'idle' && rush.state === 'idle') {
       droneCooldown -= dt;
       if (droneCooldown <= 0) {
         const living = entities.aliens.filter(a => a.alive);
@@ -3602,8 +3626,11 @@ html.jays-transparent-borders select {
       }
       if (droneWarning <= 0) {
         droneWarning = 0;
-        launchDrone();
+        dronePostWarning = 1;
       }
+    } else if (dronePostWarning > 0) {
+      dronePostWarning = Math.max(0, dronePostWarning - dt);
+      if (dronePostWarning === 0) launchDrone();
     }
 
     const d = entities.drone;
@@ -3742,16 +3769,10 @@ html.jays-transparent-borders select {
     }
   }
 
-  function startCoreEvent() {
-    if (entities.plane || entities.core) return;
-    const dir = Math.random() < 0.5 ? 1 : -1;
-    entities.plane = {
-      x: dir > 0 ? -60 : WIDTH + 60,
-      y: 30,
-      dir,
-      dropX: WIDTH * (0.25 + Math.random() * 0.5),
-      dropped: false
-    };
+  function startCoreEvent(force = false) {
+    if ((!force && !gameEventOn('core')) || entities.plane || entities.core) return;
+    coreEventPending = true;
+    corePostWarning = 0;
     coreWarning = CONFIG.coreWarningDuration;
     coreBeep = 0;
     coreBeepCount = 0;
@@ -3790,6 +3811,15 @@ html.jays-transparent-borders select {
       if (coreBeep <= 0) {
         coreAlarmSound();
         coreBeep = 0.28;
+      }
+      if (coreWarning === 0 && coreEventPending) corePostWarning = 1;
+    } else if (corePostWarning > 0) {
+      corePostWarning = Math.max(0, corePostWarning - dt);
+      if (corePostWarning === 0 && coreEventPending) {
+        coreEventPending = false;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        entities.plane = { x: dir > 0 ? -60 : WIDTH + 60, y: 30, dir,
+          dropX: WIDTH * (0.25 + Math.random() * 0.5), dropped: false };
       }
     }
 
@@ -3857,7 +3887,8 @@ html.jays-transparent-borders select {
       m.slotY = 215 + (i % 2) * 42 + Math.random() * 10;
       m.fire = 0;
     });
-    aggro.kind = aggro.forced || ['hail', 'lasers', 'swirl'][Math.floor(Math.random() * 3)];
+    const availableAssaults = ['hail','lasers','swirl'].filter(k => gameEventOn('assault-' + k));
+    aggro.kind = aggro.forced || availableAssaults[Math.floor(Math.random() * availableAssaults.length)] || 'hail';
     aggro.forced = null;
     aggro.hitCool = 0;
     if (aggro.kind === 'lasers') {
@@ -3981,7 +4012,7 @@ html.jays-transparent-borders select {
 
   function updateAggression(dt) {
     if (aggro.state === 'idle') {
-      if (!aggroPlanned || cloak.state !== 'idle' || rush.state !== 'idle') return;
+      if (!aggroPlanned || !['assault-hail','assault-lasers','assault-swirl'].some(gameEventOn) || cloak.state !== 'idle' || rush.state !== 'idle') return;
       const living = entities.aliens.filter(a => a.alive);
       if (living.length > CONFIG.aggressionMaxAliens || living.length < 2) {
         aggro.wait = null;
@@ -4007,6 +4038,11 @@ html.jays-transparent-borders select {
         aggroAlarmSound();
         aggro.beep = 0.26;
       }
+      if (aggro.t <= 0) { aggro.state = 'delay'; aggro.t = 1; }
+      return;
+    }
+    if (aggro.state === 'delay') {
+      aggro.t -= dt;
       if (aggro.t <= 0) {
         const alive = entities.aliens.filter(a => a.alive);
         beginAssault(aggro.forced ? alive.slice(0, CONFIG.aggressionMaxAliens) : alive);
@@ -4071,7 +4107,7 @@ html.jays-transparent-borders select {
     }
   }
 
-  const CLOAK_WARN = 2.4, CLOAK_FLICKER = 1, CLOAK_HOLD = 11;
+  const CLOAK_WARN = 2.4, CLOAK_FLICKER = 1, CLOAK_HOLD = 13;
 
   function resetCloak(plan) {
     Object.assign(cloak, { state: 'idle', t: 0, beep: 0, planned: plan, wait: null });
@@ -4094,11 +4130,43 @@ html.jays-transparent-borders select {
     if (cloak.state === 'warning') {
       cloak.beep -= dt;
       if (cloak.beep <= 0) { aggroAlarmSound(); cloak.beep = 0.52; }
-      if (cloak.t >= CLOAK_WARN) Object.assign(cloak, { state: 'active', t: 0 });
-    } else if (cloak.t >= CLOAK_HOLD + CLOAK_FLICKER * 2) resetCloak(false);
+      if (cloak.t >= CLOAK_WARN) {
+        Object.assign(cloak, { state: 'delay', t: 0 });
+      }
+    } else if (cloak.state === 'delay') {
+      if (cloak.t >= 1) {
+        // Give every living alien its own short cloak-in delay so the fleet
+        // disappears ship-by-ship instead of vanishing as one block.
+        for (const alien of entities.aliens) {
+          alien.cloakDelay = alien.alive ? Math.random() * 1.25 : 0;
+        }
+        Object.assign(cloak, { state: 'active', t: 0 });
+      }
+    } else if (cloak.state === 'active' && cloak.t >= CLOAK_HOLD + CLOAK_FLICKER * 2) resetCloak(false);
   }
 
-  // True while the fleet is invisible; flickers on the way out and back.
+  // Each alien phases into and out of the cloak independently. During the
+  // transition it alternates between its normal image and a faint shimmer.
+  function alienCloakPhase(alien) {
+    if (cloak.state !== 'active') return 0;
+    const delay = alien.cloakDelay || 0;
+    const transition = 0.7;
+    const enterAt = delay;
+    const leaveAt = CLOAK_HOLD + (1.25 - delay) - transition;
+    if (cloak.t < enterAt) return 0;
+    if (cloak.t < enterAt + transition) {
+      const blink = Math.floor((cloak.t - enterAt) * 12 + (alien.col || 0)) % 2;
+      return blink ? 1 : 0;
+    }
+    if (cloak.t < leaveAt) return 2;
+    if (cloak.t < leaveAt + transition) {
+      const blink = Math.floor((cloak.t - leaveAt) * 12 + (alien.col || 0)) % 2;
+      return blink ? 1 : 0;
+    }
+    return 0;
+  }
+
+  // True while the fleet is invisible; used for fleet-wide effects.
   function cloaked() {
     if (cloak.state !== 'active') return false;
     const edge = Math.min(cloak.t, CLOAK_HOLD + CLOAK_FLICKER * 2 - cloak.t);
@@ -4128,7 +4196,7 @@ html.jays-transparent-borders select {
   // except about 5% which crack up and slide down the screen as wrecks. Every weapon still works on them.
   function resetRush(plan) {
     for (const a of rush.members) { a.rushing = false; a.aggro = false; a.swapping = false; a.rushScale = 1; }
-    Object.assign(rush, { state: 'idle', t: 0, wait: null, beep: 0, beepN: 0, members: [], impacts: 0, total: 0, done: 0, boost: 1, note: 0, ms: 0, decals: [], rings: [], sparks: [], flash: 0 });
+    Object.assign(rush, { state: 'idle', t: 0, wait: null, beep: 0, beepN: 0, members: [], impacts: 0, total: 0, done: 0, boost: 1, note: 0, ms: 0, decals: [], rings: [], sparks: [], flash: 0, devTest: false });
     rushPlanned = !!plan;
   }
 
@@ -4188,7 +4256,9 @@ html.jays-transparent-borders select {
 
   function beginRush() {
     const members = entities.aliens.filter(a => a.alive && !a.swooping && !a.swapping);
-    if (members.length < 12) { rush.state = 'idle'; return; }
+    // Developer tests may demonstrate the swarm with a smaller surviving fleet;
+    // normal random events retain their original 12-ship minimum.
+    if (members.length < (rush.devTest ? 2 : 12)) { rush.state = 'idle'; rush.devTest = false; return; }
     const n = members.length;
     const order = members.map((_, i) => i).sort(() => Math.random() - 0.5);
     const bangers = new Set(order.slice().sort(() => Math.random() - 0.5).slice(0, Math.max(3, Math.min(5, Math.round(n * RUSH.bangFrac)))));
@@ -4248,6 +4318,7 @@ html.jays-transparent-borders select {
     rush.state = 'idle';
     rush.boost = 1;
     rush.wait = null;
+    rush.devTest = false;
     if (entities.aliens.some(a => a.alive)) { rush.note = 2.4; waveChime(); }
   }
 
@@ -4276,10 +4347,17 @@ html.jays-transparent-borders select {
 
     rush.t += dt;
     if (rush.state === 'warning') {
-      if (entities.aliens.filter(a => a.alive).length < 12) { rush.state = 'idle'; return; }
+      if (entities.aliens.filter(a => a.alive).length < (rush.devTest ? 2 : 12)) { rush.state = 'idle'; rush.devTest = false; return; }
       rush.beep -= dt;
       if (rush.beep <= 0) { rushAlarmSound(); rush.beep = 0.52; }
-      if (rush.t >= RUSH.warn) beginRush();
+      if (rush.t >= RUSH.warn) { rush.state = 'delay'; rush.t = 1; }
+      return;
+    }
+    if (rush.state === 'delay') {
+      // rush.t is incremented once above for every non-idle state. Subtract
+      // twice here so this one-second post-warning pause actually counts down.
+      rush.t -= dt * 2;
+      if (rush.t <= 0) beginRush();
       return;
     }
 
@@ -4602,7 +4680,13 @@ html.jays-transparent-borders select {
         }
         m.beep = 0.55;
       }
-      if (m.t <= 0 && !entities.swooper && !entities.abductor && !entities.swaps.length && !living.some(a => a.dodge) && aggro.state === 'idle' && rush.state === 'idle') {
+      if (m.t <= 0) { m.state = 'delay'; m.t = 1; }
+      return;
+    }
+    if (m.state === 'delay') {
+      m.t -= dt;
+      if (m.t > 0) return;
+      if (!entities.swooper && !entities.abductor && !entities.swaps.length && !living.some(a => a.dodge) && aggro.state === 'idle' && rush.state === 'idle') {
         for (const a of living) {
           a.swapping = true;
           a.mAway = true;
@@ -4616,7 +4700,7 @@ html.jays-transparent-borders select {
         m.state = 'leave';
         m.t = 0;
         swoopSound();
-      }
+      } else { m.state = 'idle'; m.wait = 2; }
       return;
     }
 
@@ -5143,8 +5227,8 @@ html.jays-transparent-borders select {
     setMode('over');
   }
 
-  function tryStartAbduction() {
-    if (arcActive() || arc.noAbduct > 0 || mother.state !== 'idle' || motherBlocked()) return false;
+  function tryStartAbduction(force = false) {
+    if ((!force && !gameEventOn('abduction')) || arcActive() || arc.noAbduct > 0 || mother.state !== 'idle' || motherBlocked()) return false;
     const idle = entities.civilians.filter(c => c.state === 'idle');
     if (!idle.length) return false;
     const pool = entities.aliens.filter(a => a.alive && !a.swooping && !a.swapping && !a.aggro && !a.dodge);
@@ -5746,7 +5830,7 @@ html.jays-transparent-borders select {
       const w = formation.warn;
       if (w) {
         w.t += dt;
-        if (w.t < CONFIG.formationWarnDuration) return;
+        if (w.t < CONFIG.formationWarnDuration + 1) return;
         formation.warn = null;
         if (entities.swaps.length > 0 || aggro.state !== 'idle' || rush.state !== 'idle') {
           formationCooldown = 0.8;
@@ -5756,7 +5840,7 @@ html.jays-transparent-borders select {
         }
         return;
       }
-      if (living.length <= 5) return;
+      if (!gameEventOn('formation') || living.length <= 5) return;
       formationCooldown -= dt;
       if (formationCooldown > 0) return;
       const blocked = entities.swaps.length > 0 || aggro.state !== 'idle' || rush.state !== 'idle';
@@ -5957,7 +6041,7 @@ html.jays-transparent-borders select {
   let chaseWave = 0; // at most one chase per wave
 
   function maybeStartChase(ab) {
-    if (!devForceChase && (ab.chased || chaseWave === game.wave || Math.random() > CHASE.chance)) return false;
+    if (!devForceChase && (!gameEventOn('chase') || ab.chased || chaseWave === game.wave || Math.random() > CHASE.chance)) return false;
     devForceChase = false;
     ab.chased = true;
     chaseWave = game.wave;
@@ -6665,10 +6749,10 @@ html.jays-transparent-borders select {
     }
     if (arc.state === 'idle') {
       const quiet = game.waveClearTimer <= 0 && game.rebuildTimer <= 0;
-      if (quiet && arc.fails < ARC.maxFails && arc.intro) {
+      if (gameEventOn('arc') && quiet && arc.fails < ARC.maxFails && arc.intro) {
         // The fleet warning only plays at the very start.
         arcState('warning'); // chime is delayed so the start-game wave chime can be heard
-      } else if (quiet && arc.fails < ARC.maxFails && !arc.intro && !arc.noticeDue && arc.notice <= 0 && game.wave >= arc.readyWave) {
+      } else if (gameEventOn('arc') && quiet && arc.fails < ARC.maxFails && !arc.intro && !arc.noticeDue && arc.notice <= 0 && game.wave >= arc.readyWave) {
         // The plane launches at a random moment in the round: wait out the wave intro, then a random delay chosen once per round.
         if (arc.delayWave !== game.wave) {
           arc.delayWave = game.wave;
@@ -6701,7 +6785,9 @@ html.jays-transparent-borders select {
         arcState('idle');
       }
     } else if (arc.state === 'inbound') {
-      if (arc.t >= 4) {
+      if (arc.t >= 4) arcState('inboundDelay');
+    } else if (arc.state === 'inboundDelay') {
+      if (arc.t >= 1) {
         arc.readyWave = nextArcWave();
         const dir = Math.random() < 0.5 ? 1 : -1;
         arc.plane = { x: dir > 0 ? -60 : WIDTH + 60, y: 30, dir, dropX: WIDTH * (0.25 + Math.random() * 0.5), dropped: false };
@@ -7059,8 +7145,12 @@ html.jays-transparent-borders select {
 
   function returnFromDevTest() {
     if (!devTestActive) return;
+    // Clear the controller immediately so the next RUN press starts cleanly.
     devTestActive = null;
     devTestSeenActive = false;
+    devWait = 5;
+    window.jaysDevTests = [];
+    try { localStorage.setItem('jaysDevTests', '[]'); } catch {}
     chase = null;
     devForceChase = false;
     game.held = null;
@@ -7115,16 +7205,19 @@ html.jays-transparent-borders select {
       motherPlanned = false;
       Object.assign(mother, { state: 'warning', t: CONFIG.mothershipWarningDuration, beep: 0, wait: null });
     } else if (name === 'swarm') {
-      started = living.length >= 12;
-      if (started) { rushPlanned = false; Object.assign(rush, { state: 'warning', t: 0, beep: 0, beepN: 0 }); }
+      started = living.length >= 2;
+      if (started) {
+        rushPlanned = false;
+        Object.assign(rush, { state: 'warning', t: 0, beep: 0, beepN: 0, devTest: true });
+      }
     } else if (name === 'cloak') Object.assign(cloak, { planned: false, state: 'warning', t: 0, beep: 0 });
     else if (name.startsWith('assault-')) {
       started = free.length >= 2;
       if (started) Object.assign(aggro, { forced: name.slice(8), state: 'warning', t: CONFIG.aggressionWarningDuration, beep: 0, beepCount: 0 });
     } else if (name === 'drone') { startDroneWarning(living); started = droneWarning > 0; }
-    else if (name === 'core') { startCoreEvent(); started = !!(entities.plane || entities.core); }
-    else if (name === 'abduction') started = tryStartAbduction();
-    else if (name === 'chase') { started = tryStartAbduction(); devForceChase = started; }
+    else if (name === 'core') { startCoreEvent(true); started = !!(entities.plane || entities.core); }
+    else if (name === 'abduction') started = tryStartAbduction(true);
+    else if (name === 'chase') { started = tryStartAbduction(true); devForceChase = started; }
     else if (name === 'swoop') { launchSwooper(free); started = !!entities.swooper; }
     else if (name === 'formation') startFormationChange();
     else if (name === 'reinforcements') {
@@ -7407,7 +7500,8 @@ html.jays-transparent-borders select {
       ctx.scale((alien.rushScale || 1) * (alien.rushSx || 1), (alien.rushScale || 1) * (alien.rushSy || 1));
     }
     ctx.scale(1.18 * depth, 1.18 * depth);
-    if (cloaked() && !flashing) {
+    const cloakPhase = alienCloakPhase(alien);
+    if (cloakPhase === 2 || (cloakPhase === 1 && !flashing)) {
       drawCloakOutline(alien.col * 7 + (alien.row ?? 0) * 13);
       ctx.restore();
       return;
@@ -7437,7 +7531,7 @@ html.jays-transparent-borders select {
       ctx.strokeRect(-14, -8, 28, 16);
     }
     // Formation-change warning: full dark blue glow (not white).
-    if (formation.warn && !alien.swapping) {
+    if (formation.warn && formation.warn.t < CONFIG.formationWarnDuration && !alien.swapping) {
       const wp = Math.min(1, formation.warn.t / CONFIG.formationWarnDuration);
       const pulse = Math.sin(wp * Math.PI);
       ctx.globalAlpha = pulse;
@@ -8019,8 +8113,9 @@ html.jays-transparent-borders select {
 
   function drawCloakWarning(time) {
     if (game.mode !== 'playing' && game.mode !== 'paused') return;
-    if (cloak.state === 'idle') return;
-    const warning = cloak.state === 'warning';
+    // The warning panel must be completely gone before the cloak transition starts.
+    if (cloak.state !== 'warning') return;
+    const warning = true;
     const on = Math.sin((time / 1000) * Math.PI * 2 * 3.5) > 0;
     ctx.save();
     if (warning) {
@@ -10218,6 +10313,13 @@ main > .hint{display:none}
     ['abduction', 'ABDUCTION'], ['chase', 'SPACE CHASE'], ['swoop', 'SWOOP ATTACK'],
     ['formation', 'FORMATION CHANGE'], ['reinforcements', 'REINFORCEMENTS'], ['rain', 'RAIN'], ['wind', 'WIND']
   ];
+  let eventPrefs = {};
+  try { eventPrefs = JSON.parse(localStorage.getItem('jaysEventPrefs') || '{}') || {}; } catch { eventPrefs = {}; }
+  window.jaysEventEnabled = id => eventPrefs[id] !== false;
+  const saveEventPrefs = () => {
+    try { localStorage.setItem('jaysEventPrefs', JSON.stringify(eventPrefs)); } catch {}
+    window.jaysEventEnabled = id => eventPrefs[id] !== false;
+  };
   let hide = 0;
   const notify = text => {
     let note = document.getElementById('update-note');
@@ -10355,7 +10457,11 @@ main > .hint{display:none}
     verInput.value = nextVersion(window.UPDATE_VERSION);
     add('div', "What's new text", 'font-size:12px;opacity:.8');
     const notesInput = add('textarea', '', FIELD + ';min-height:90px;resize:vertical');
-    notesInput.placeholder = 'Small improvements.';
+    // Keep one intentional blank line beneath the What's New heading; text starts below it.
+    notesInput.value = '\n';
+    notesInput.setSelectionRange(1, 1);
+    notesInput.placeholder = 'Enter update notes here…';
+    const getNotesText = () => '\n' + notesInput.value.replace(/^\s*/, '').trimEnd();
 
     const dl = add('button', 'DOWNLOAD A COPY', BUTTON + 'background:#d61f33;width:100%;margin-top:10px');
     dl.type = 'button';
@@ -10363,7 +10469,7 @@ main > .hint{display:none}
       const version = verInput.value.trim();
       if (!/^[\w. -]+$/.test(version)) { notify('CHECK VERSION NUMBER'); return; }
       if (window.UPDATE_HISTORY.some(h => h[0] === version)) { notify('VERSION ALREADY USED'); return; }
-      downloadBuild(version, notesInput.value.trim());
+      downloadBuild(version, getNotesText());
     };
     add('div', 'Saves a copy to this device. Nothing is published.', 'font-size:12px;opacity:.8;margin-top:4px');
 
@@ -10430,7 +10536,7 @@ main > .hint{display:none}
       send.disabled = sendFile.disabled = true;
       status.textContent = 'Uploading ' + version + '…';
       try {
-        await uploadBuild(version, notesInput.value.trim(), repo, dir, token, chosen);
+        await uploadBuild(version, getNotesText(), repo, dir, token, chosen);
         try { localStorage.setItem('upl-repo', repo); localStorage.setItem('upl-dir', dir); localStorage.setItem('upl-token', token); } catch {}
         status.textContent = '✓ PUBLISHED ' + version + '. GitHub can take a minute or two to show it.';
         status.style.color = '#3dff6e';
@@ -10446,14 +10552,26 @@ main > .hint{display:none}
     fileInput.onchange = () => { if (fileInput.files[0]) publish(fileInput.files[0]); };
 
     section('TEST MODES');
-    add('div', 'Press RUN to start that test. Returns here when finished.', 'font-size:12px;opacity:.8');
+    add('div', 'Switch each event ON or OFF for normal gameplay, or press RUN to test it now.', 'font-size:12px;opacity:.8');
     for (const [id, label] of TESTS) {
-      const row = add('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0');
-      add('span', label, 'font-weight:bold', row);
-      const b = add('button', 'RUN', BUTTON + 'min-width:72px;background:#d61f33', row);
+      const row = add('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:7px;margin:8px 0');
+      add('span', label, 'font-weight:bold;flex:1;min-width:0', row);
+      const enabled = eventPrefs[id] !== false;
+      const toggleButton = add('button', enabled ? 'ON' : 'OFF', BUTTON + 'min-width:58px;padding:7px 5px;background:' + (enabled ? '#176b35' : '#7a0f1c'), row);
+      toggleButton.type = 'button';
+      toggleButton.setAttribute('aria-pressed', String(enabled));
+      toggleButton.onclick = () => {
+        eventPrefs[id] = eventPrefs[id] === false;
+        saveEventPrefs();
+        const on = eventPrefs[id] !== false;
+        toggleButton.textContent = on ? 'ON' : 'OFF';
+        toggleButton.style.background = on ? '#176b35' : '#7a0f1c';
+        toggleButton.setAttribute('aria-pressed', String(on));
+      };
+      const b = add('button', 'RUN', BUTTON + 'min-width:58px;padding:7px 5px;background:#d61f33', row);
       b.type = 'button';
       b.onclick = () => {
-        // Queue only this test, then start play and return when it finishes.
+        // RUN deliberately overrides the gameplay ON/OFF switch for this one test.
         window.jaysDevTests = [id];
         try { localStorage.setItem('jaysDevTests', JSON.stringify(window.jaysDevTests)); } catch {}
         b.textContent = '…';
