@@ -2,12 +2,33 @@
 <html lang="en">
 <head>
 <script>if (location.search === '?closed') {
-  document.documentElement.innerHTML = '<head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;background:#02050d;color:#d8faff;font:800 18px/1.5 system-ui,sans-serif;text-align:center"><div id="done-msg">Game installed. Open the app from your app drawer icons.</div><button id="done-ok" type="button" style="width:200px;height:52px;border-radius:12px;border:2px solid #5ceaff;background:#087f9b;color:#fff;font:900 18px system-ui,sans-serif">OK</button><a href="' + location.pathname + '" style="color:#5ceaff;font-size:14px">Play here instead</a></body>';
-  // OK tries to close the tab; browsers often refuse for tabs the player opened, so say what to do then.
+  document.documentElement.innerHTML = '<head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;background:#02050d;color:#d8faff;font:800 18px/1.5 system-ui,sans-serif;text-align:center"><div id="done-msg">Game installed. Open the app from your app drawer icons.</div><button id="done-ok" type="button" style="width:200px;height:52px;border-radius:12px;border:2px solid #5ceaff;background:#087f9b;color:#fff;font:900 18px system-ui,sans-serif">OK</button><button id="done-play" type="button" style="width:200px;height:52px;border-radius:12px;border:2px solid #5ceaff;background:transparent;color:#5ceaff;font:900 18px system-ui,sans-serif">PLAY HERE</button></body>';
+  // OK tries to close the tab. If it stays open, show the reminder on every press.
+  let okTimer;
   document.getElementById('done-ok').onclick = function () {
+    const msg = document.getElementById('done-msg');
+    msg.style.visibility = 'hidden';  // blink, so a repeat press is visible
     window.close();
-    const ok = this;
-    setTimeout(() => { document.getElementById('done-msg').textContent = 'Your browser will not let the game close this tab. Close it yourself, then open the app from your app drawer.'; ok.remove(); }, 400);
+    clearTimeout(okTimer);
+    okTimer = setTimeout(() => {
+      msg.textContent = 'Please close the app and play from the installed icon. Or select PLAY HERE below (not recommended).';
+      msg.style.visibility = 'visible';
+    }, 250);
+  };
+  // PLAY HERE: go full screen, then load the game in a frame so full screen is not lost.
+  document.getElementById('done-play').onclick = function () {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    const leave = () => { location.href = location.pathname; };
+    if (!req) return leave();
+    Promise.resolve(req.call(el)).then(() => {
+      const game = document.createElement('iframe');
+      game.src = location.pathname;
+      game.allow = 'fullscreen; autoplay';
+      game.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:#02050d';
+      game.onload = () => game.contentWindow.focus();
+      document.body.appendChild(game);
+    }).catch(leave);
   };
   window.stop();
 }</script>
@@ -16,10 +37,12 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.38 B";
+window.UPDATE_VERSION = "0.8.40 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.40 B", "OK after installing now reminds you to play from the installed icon."],
+  ["0.8.39 B", "Not Now on the install screen goes full screen."],
   ["0.8.38 B", "Developer menu can upload a chosen file."],
   ["0.8.37 B", "Small improvements."],
   ["0.8.36 B", "Keeps a backup of the upload details."],
@@ -9598,7 +9621,7 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
       const order = window.jaysCRTOrder;
       await window.jaysSetOption('crt', order[(order.indexOf(window.jaysOptions.crt) + Number(b.dataset.step) + order.length) % order.length]);
       show();
-      document.querySelector('#options [data-opt="crt"]').textContent = names[window.jaysOptions.crt];
+      document.querySelector('#options [data-opt="crt"]').textContent = 'SCREEN: ' + (names[window.jaysOptions.crt] || 'NORMAL');
     });
     document.getElementById('options').appendChild(view);
     show();
@@ -9934,7 +9957,15 @@ main > .hint{display:none}
       + '<button type="button" style="' + css + 'background:#071225;color:#9df5ff">NOT NOW</button>';
     const [, message, yes, no] = box.children;
     ['pointerdown', 'touchstart', 'click'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
-    no.addEventListener('click', () => box.remove());
+    no.addEventListener('click', () => {
+      // The tap counts as a user gesture, so the browser allows full screen here.
+      try {
+        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+        const p = req && !isFs() && req.call(root, { navigationUI: 'hide' });
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) {}
+      box.remove();
+    });
     yes.addEventListener('click', async () => {
       if (!deferred) { box.remove(); return; }
       deferred.prompt();
