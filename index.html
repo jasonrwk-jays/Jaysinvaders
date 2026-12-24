@@ -1,6 +1,17 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>if (location.search === '?closed') {
+  document.documentElement.innerHTML = '<head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;background:#02050d;color:#d8faff;font:800 18px/1.5 system-ui,sans-serif;text-align:center"><div id="done-msg">Game installed. Open the app from your app drawer icons.</div><button id="done-ok" type="button" style="width:200px;height:52px;border-radius:12px;border:2px solid #5ceaff;background:#087f9b;color:#fff;font:900 18px system-ui,sans-serif">OK</button><a href="' + location.pathname + '" style="color:#5ceaff;font-size:14px">Play here instead</a></body>';
+  // OK tries to close the tab; browsers often refuse for tabs the player opened, so say what to do then.
+  document.getElementById('done-ok').onclick = function () {
+    window.close();
+    const ok = this;
+    setTimeout(() => { document.getElementById('done-msg').textContent = 'Your browser will not let the game close this tab. Close it yourself, then open the app from your app drawer.'; ok.remove(); }, 400);
+  };
+  window.stop();
+}</script>
+
 <script>
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
@@ -202,6 +213,9 @@ h1{font-size:clamp(20px,3.4vw,32px);letter-spacing:.08em;margin:0;line-height:1.
 .stage{position:relative;display:grid;place-items:center;min-height:0;flex:1 1 auto}
 .stage canvas#game{position:relative;z-index:0}
 .stage.crt-on::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:12px;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 3px,rgba(0,0,0,.22) 4px,rgba(0,0,0,.22) 5px),radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.42) 100%);mix-blend-mode:multiply}
+/* PENTILE: arcade look through a diamond RGBG subpixel mask */
+.stage.pentile canvas#game{filter:brightness(1.18) contrast(1.04) saturate(1.1)}
+.stage.pentile::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:12px;mix-blend-mode:multiply;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 3px,rgba(0,0,0,.1) 3px,rgba(0,0,0,.1) 4px),radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.42) 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23b4b4b4'/%3E%3Cpath fill='%23ffc4c4' d='M0 -1.6l1.6 1.6-1.6 1.6-1.6-1.6z'/%3E%3Cpath fill='%23ffc4c4' d='M8 -1.6l1.6 1.6-1.6 1.6-1.6-1.6z'/%3E%3Cpath fill='%23ffc4c4' d='M4 2.4l1.6 1.6-1.6 1.6-1.6-1.6z'/%3E%3Cpath fill='%23ffc4c4' d='M0 6.4l1.6 1.6-1.6 1.6-1.6-1.6z'/%3E%3Cpath fill='%23ffc4c4' d='M8 6.4l1.6 1.6-1.6 1.6-1.6-1.6z'/%3E%3Cpath fill='%23c4ceff' d='M4 -1.6l1.6 1.6-1.6 1.6-1.6-1.6z'/%3E%3Cpath fill='%23c4ceff' d='M0 2.4l1.6 1.6-1.6 1.6-1.6-1.6z'/%3E%3Cpath fill='%23c4ceff' d='M8 2.4l1.6 1.6-1.6 1.6-1.6-1.6z'/%3E%3Cpath fill='%23c4ceff' d='M4 6.4l1.6 1.6-1.6 1.6-1.6-1.6z'/%3E%3Ccircle cx='2' cy='2' r='.95' fill='%23c4ffc4'/%3E%3Ccircle cx='2' cy='6' r='.95' fill='%23c4ffc4'/%3E%3Ccircle cx='6' cy='2' r='.95' fill='%23c4ffc4'/%3E%3Ccircle cx='6' cy='6' r='.95' fill='%23c4ffc4'/%3E%3C/svg%3E") 0 0/8px 8px}
 /* GREEN PHOSPHOR / B&W PHOSPHOR: one-colour tube with a soft glow around everything bright */
 .stage.crt-green canvas#game,.stage.crt-green .crt-glow{filter:grayscale(1) sepia(1) hue-rotate(70deg) saturate(4) contrast(1.15) brightness(1.05)}
 .stage.crt-mono canvas#game,.stage.crt-mono .crt-glow{filter:grayscale(1) contrast(1.18) brightness(1.1)}
@@ -1597,7 +1611,7 @@ html.jays-transparent-borders select {
   window.jaysOptions.flashlight = window.jaysOptions.flashlight !== false;
   // FLASH stays off until the player has answered the flash message (no camera request before that).
   try { if (!localStorage.getItem('jaysFlashAsked')) window.jaysOptions.flashlight = false; } catch {}
-  window.jaysCRTOrder = ['off', 'arcade', 'old', 'oldbw', 'oldbroken', 'oldbwbroken', 'green', 'mono'];
+  window.jaysCRTOrder = ['off', 'arcade', 'old', 'oldbw', 'oldbroken', 'oldbwbroken', 'pentile', 'green', 'mono'];
   // Options remember the last setting they were left on (new players start on the defaults above).
   if (window.jaysOptions.optVer !== 5) { // one-time reset: every option goes to its default once, on every phone
     Object.assign(window.jaysOptions, { theme: 'blue', borders: false, crt: 'arcade', music: true, speech: 'medium', sound: 'normal', rumble: true, flashlight: false, optVer: 5 });
@@ -1647,6 +1661,7 @@ html.jays-transparent-borders select {
     if (!st) return;
     const m = window.jaysOptions.crt;
     st.classList.toggle('crt-on', m === 'arcade' || m === true);
+    st.classList.toggle('pentile', m === 'pentile');
     st.classList.toggle('crt-old', m === 'old' || m === 'oldbroken');
     st.classList.toggle('crt-oldbw', m === 'oldbw' || m === 'oldbwbroken');
     st.classList.toggle('crt-broken', m === 'oldbroken' || m === 'oldbwbroken');
@@ -8520,6 +8535,18 @@ html.jays-transparent-borders select {
     setTimeout(() => note.remove(), 5000);
   }
 
+  // A real play-screen frame (the game's own drawing code) for the Options screen preview.
+  window.jaysPlayFrame = () => {
+    const mode = game.mode, out = document.createElement('canvas');
+    out.width = canvas.width; out.height = canvas.height;
+    const { intro, flyIn } = arc;
+    game.mode = 'playing';
+    arc.intro = arc.flyIn = false; // show the fleet in place, not waiting to fly in
+    try { draw(performance.now()); out.getContext('2d').drawImage(canvas, 0, 0); }
+    finally { game.mode = mode; arc.intro = intro; arc.flyIn = flyIn; }
+    return out;
+  };
+
   // Used by the HIGH SCORES screen's RESET HIGH SCORES button.
   window.jaysClearHighScores = () => {
     clearHighRecord();
@@ -9514,6 +9541,69 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
     window.jaysDrawMenuFlyby(g, cv.width, cv.height, t);
     raf = requestAnimationFrame(draw);
   }
+  // Large preview of the screen modes: a sample scene wearing the live filter and overlay.
+  function openScreenViewer() {
+    const names = { off: 'NORMAL', arcade: 'ARCADE', old: 'OLD', oldbw: 'OLD B&W', oldbroken: 'OLD BROKEN', oldbwbroken: 'OLD BROKEN B&W', pentile: 'PENTILE', green: 'GREEN PHOSPHOR', mono: 'B&W PHOSPHOR' };
+    const view = document.createElement('div');
+    view.style.cssText = 'position:fixed;inset:0;z-index:100002;background:rgba(2,5,13,.82);display:flex;align-items:center;justify-content:center';
+    const arrow = (dir, label, mark) => '<button class="primary" type="button" data-step="' + dir + '" aria-label="' + label + ' screen mode" style="width:64px;min-width:0;height:44px;padding:0;font-size:20px">' + mark + '</button>';
+    view.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px;background:#071225;border:2px solid #5ceaff;border-radius:16px;box-shadow:0 0 22px #00bde855">'
+      + '<h2 style="margin:0;font-size:16px;text-align:center"></h2><div role="img"></div>'
+      + '<div style="display:flex;gap:10px;align-items:center">' + arrow(-1, 'previous', '◀') + '<button class="primary" type="button" style="width:96px;min-width:0;height:44px;padding:0">DONE</button>' + arrow(1, 'next', '▶') + '</div></div>';
+    const title = view.querySelector('h2'), box = view.querySelector('[role="img"]');
+    const scene = window.jaysPlayFrame();
+    const show = () => {
+      const src = document.querySelector('.stage canvas#game'), st = document.querySelector('.stage');
+      if (!src || !st) return;
+      const m = window.jaysOptions.crt;
+      title.textContent = 'SCREEN: ' + (names[m] || 'NORMAL');
+      box.setAttribute('aria-label', 'preview of screen ' + (names[m] || 'NORMAL'));
+      const w = Math.floor(Math.min(innerWidth - 56, 640, (innerHeight - 190) * scene.width / scene.height)), h = Math.floor(w * scene.height / scene.width);
+      box.style.cssText = 'position:relative;flex:none;overflow:hidden;isolation:isolate;background:#000;border:1px solid #22516f;border-radius:12px;width:' + w + 'px;height:' + h + 'px';
+      box.textContent = '';
+      const zoom = document.createElement('div');
+      zoom.style.cssText = 'position:absolute;left:0;top:0;width:' + w / 2 + 'px;height:' + h / 2 + 'px;transform:scale(2);transform-origin:0 0';
+      box.appendChild(zoom);
+      const cs = getComputedStyle(src), filter = cs.filter === 'none' ? '' : cs.filter;
+      const layer = (el, css) => { el.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:none;' + css; zoom.appendChild(el); return el; };
+      const copy = css => {
+        const c = document.createElement('canvas'), dpr = window.devicePixelRatio || 1;
+        c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+        c.getContext('2d').drawImage(scene, 0, 0, c.width, c.height);
+        layer(c, 'border-radius:' + cs.borderRadius + ';' + css);
+      };
+      copy('filter:' + (filter ? filter + ' contrast(1.15) saturate(1.3) brightness(1.15)' : 'none') + ';animation:' + cs.animation);
+      if (m === 'green' || m === 'mono') copy('mix-blend-mode:screen;opacity:.85;filter:' + filter + ' blur(5px)');
+      const under = getComputedStyle(st, '::before');
+      if (under.content !== 'none') {
+        layer(document.createElement('div'), 'border-radius:' + under.borderRadius + ';background:' + under.backgroundColor + ';box-shadow:' + under.boxShadow + ';animation:' + under.animation);
+      }
+      const roll = st.querySelector('.crt-roll');
+      if (roll && getComputedStyle(roll).display !== 'none') {
+        const bands = roll.cloneNode(true);
+        bands.style.display = 'block';
+        zoom.appendChild(bands);
+      }
+      const fx = getComputedStyle(st, '::after');
+      for (let n = 0; fx.content !== 'none' && n < 2; n++) { // twice, for a stronger pattern
+        const d = layer(document.createElement('div'), 'border-radius:' + fx.borderRadius);
+        ['backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat', 'mixBlendMode'].forEach(p => { d.style[p] = fx[p]; });
+      }
+    };
+    view.addEventListener('click', async e => {
+      e.stopPropagation();
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.textContent === 'DONE') { view.remove(); return; }
+      const order = window.jaysCRTOrder;
+      await window.jaysSetOption('crt', order[(order.indexOf(window.jaysOptions.crt) + Number(b.dataset.step) + order.length) % order.length]);
+      show();
+      document.querySelector('#options [data-opt="crt"]').textContent = names[window.jaysOptions.crt];
+    });
+    document.getElementById('options').appendChild(view);
+    show();
+  }
+
   function refresh() {
     el.querySelectorAll('[data-opt]').forEach(b => {
       const opt = b.dataset.opt;
@@ -9530,7 +9620,7 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
         b.setAttribute('aria-label', 'sound ' + (broken ? 'broken' : 'normal'));
       } else if (opt === 'crt') {
         const m = window.jaysOptions.crt === true ? 'arcade' : window.jaysOptions.crt;
-        const labels = { off: 'NORMAL', arcade: 'ARCADE', old: 'OLD', oldbw: 'OLD B&W', oldbroken: 'OLD BROKEN', oldbwbroken: 'OLD BROKEN B&W', green: 'GREEN PHOSPHOR', mono: 'B&W PHOSPHOR' };
+        const labels = { off: 'NORMAL', arcade: 'ARCADE', pentile: 'PENTILE', old: 'OLD', oldbw: 'OLD B&W', oldbroken: 'OLD BROKEN', oldbwbroken: 'OLD BROKEN B&W', green: 'GREEN PHOSPHOR', mono: 'B&W PHOSPHOR' };
         b.textContent = labels[m] || 'NORMAL';
         b.setAttribute('aria-pressed', String(m !== 'off'));
         b.setAttribute('aria-label', 'screen ' + (labels[m] || 'NORMAL'));
@@ -9615,9 +9705,7 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
         // Let the player hear the selected level immediately; OFF remains silent.
         if (next !== 'off') window.jaysPlaySpeech?.('INVADERS');
       } else if (opt === 'crt') {
-        const order = window.jaysCRTOrder;
-        const cur = order.indexOf(window.jaysOptions.crt === true ? 'arcade' : window.jaysOptions.crt);
-        window.jaysSetOption('crt', order[(cur + 1) % order.length]);
+        openScreenViewer();
       } else if (opt === 'theme') {
         const order = window.jaysThemeOrder;
         const cur = order.indexOf(window.jaysOptions.theme);
@@ -9827,7 +9915,40 @@ main > .hint{display:none}
     e.preventDefault();
     deferred = e;
     installBtn.style.display = 'block';
+    offerInstall();
   });
+
+  // First visit: a full-screen INSTALL GAME offer. The browser still asks the player to confirm.
+  function offerInstall() {
+    // The browser only offers this when the game is not installed, so no "already asked" flag:
+    // it shows again after an uninstall.
+    if (standalone() || document.getElementById('install-offer')) return;
+    const box = document.createElement('div');
+    box.id = 'install-offer';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', 'Install the game');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:#02050df2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;color:#d8faff;font:800 16px/1.5 system-ui,sans-serif';
+    const css = 'width:240px;height:52px;border-radius:12px;border:2px solid #5ceaff;font:900 17px system-ui,sans-serif;letter-spacing:.08em;cursor:pointer;';
+    box.innerHTML = '<div style="font-size:22px">JAYS INVADERS ADVANCED</div><div>Install the game to play it from your home screen.</div>'
+      + '<button type="button" style="' + css + 'background:#087f9b;color:#fff">INSTALL GAME</button>'
+      + '<button type="button" style="' + css + 'background:#071225;color:#9df5ff">NOT NOW</button>';
+    const [, message, yes, no] = box.children;
+    ['pointerdown', 'touchstart', 'click'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
+    no.addEventListener('click', () => box.remove());
+    yes.addEventListener('click', async () => {
+      if (!deferred) { box.remove(); return; }
+      deferred.prompt();
+      let choice;
+      try { choice = await deferred.userChoice; } catch {}
+      deferred = null;
+      installBtn.style.display = 'none';
+      if (choice?.outcome !== 'accepted') { box.remove(); return; }
+      message.textContent = 'Installing. When your phone says it is done, close this tab and open the game from your home screen.';
+      yes.remove();
+      no.remove();
+    });
+    document.body.appendChild(box);
+  }
   installBtn.addEventListener('click', async () => {
     if (!deferred) return;
     deferred.prompt();
@@ -9836,7 +9957,14 @@ main > .hint{display:none}
     installBtn.style.display = 'none';
     installBtn.blur();
   });
-  window.addEventListener('appinstalled', () => { installBtn.style.display = 'none'; refresh(); });
+  // Stop the browser-tab copy, so two games never run at once.
+  const stopTab = () => { if (!standalone()) location.replace(location.pathname + '?closed'); };
+  const channel = 'BroadcastChannel' in window ? new BroadcastChannel('jays-app') : null;
+  if (channel) {
+    if (standalone()) channel.postMessage('app-open');
+    else channel.onmessage = e => { if (e.data === 'app-open') stopTab(); };
+  }
+  window.addEventListener('appinstalled', stopTab);
 
   refresh();
   matchMedia('(display-mode: fullscreen)').addEventListener?.('change', refresh);
