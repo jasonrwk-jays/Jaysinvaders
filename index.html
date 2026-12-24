@@ -9,7 +9,8 @@ window.UPDATE_VERSION = "0.8.38 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
-  ["0.8.38 B", "Small improvements."],
+  ["0.8.38 B", "Developer menu can upload a chosen file."],
+  ["0.8.37 B", "Small improvements."],
   ["0.8.36 B", "Keeps a backup of the upload details."],
   ["0.8.35 B", "Small improvements."],
   ["0.8.34 B", "Upload details are saved as you type."],
@@ -10005,10 +10006,14 @@ main > .hint{display:none}
   };
   // Make a copy of the game file with the saved URLs written into it and the next version number.
   const nextVersion = v => v.replace(/(\d+)(?=\D*$)/, n => Number(n) + 1);
-  async function buildGame(version, notes) {
-      const res = await fetch(location.pathname + '?download=' + Date.now(), { cache: 'no-store' });
-      if (!res.ok) throw new Error();
-      let text = await res.text();
+  async function buildGame(version, notes, chosen) {
+      let text;
+      if (chosen) text = await chosen.text();
+      else {
+        const res = await fetch(location.pathname + '?download=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error();
+        text = await res.text();
+      }
       const quoted = value => JSON.stringify(value).replace(/</g, '\\u003c');
       const swap = (pattern, make) => {
         if (!pattern.test(text)) throw new Error();
@@ -10039,8 +10044,9 @@ main > .hint{display:none}
     } catch (e) { notify('DOWNLOAD FAILED'); }
   }
   // Commit index.html and version.json to GitHub in one go. The token stays on this device, never in the game file.
-  async function uploadBuild(version, notes, repo, dir, token) {
-    const { text, next } = await buildGame(version, notes);
+  async function uploadBuild(version, notes, repo, dir, token, chosen) {
+    const { text, next } = await buildGame(version, notes, chosen);
+    if (!text.includes('async function uploadBuild')) throw new Error('That file has no GitHub upload menu, so it was not uploaded.');
     const api = async (path, body, method) => {
       const res = await fetch('https://api.github.com/repos/' + repo + path, {
         method: method || (body ? 'POST' : 'GET'), cache: 'no-store',
@@ -10169,6 +10175,11 @@ main > .hint{display:none}
     const repoInput = field('Repository (username/name)', 'upl-repo', 'text');
     const dirInput = field('Folder (blank for the top level)', 'upl-dir', 'text');
     const tokenInput = field('GitHub token (saved on this device)', 'upl-token', 'password');
+    add('div', 'Changed index.html (optional)', 'font-size:12px;opacity:.8');
+    const fileInput = add('input', '', FIELD);
+    fileInput.type = 'file';
+    fileInput.accept = '.html';
+    add('div', 'Choose a file to upload your changes. Leave empty to re-release the game already online.', 'font-size:12px;opacity:.8');
     const send = add('button', 'UPLOAD TO GITHUB', BUTTON + 'width:100%;background:#d61f33;margin-top:6px');
     send.type = 'button';
     const status = add('div', 'Uses the version number and text above.', 'font-size:12px;margin-top:4px;overflow-wrap:anywhere');
@@ -10181,11 +10192,11 @@ main > .hint{display:none}
       send.disabled = true;
       status.textContent = 'Uploading ' + version + '…';
       try {
-        await uploadBuild(version, notesInput.value.trim(), repo, dir, token);
+        await uploadBuild(version, notesInput.value.trim(), repo, dir, token, fileInput.files[0]);
         try { localStorage.setItem('upl-repo', repo); localStorage.setItem('upl-dir', dir); localStorage.setItem('upl-token', token); } catch {}
         status.textContent = 'Uploaded ' + version + '. GitHub can take a minute or two to show it.';
       } catch (e) {
-        status.textContent = 'Upload failed. ' + (e.message || 'Could not read the game file.');
+        status.textContent = 'Upload failed. ' + (e.message || 'That is not a game file, or it could not be read.');
         send.disabled = false;
       }
     };
