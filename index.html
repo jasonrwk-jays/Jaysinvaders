@@ -53,6 +53,14 @@ window.UPDATE_HISTORY = [
   ["0.8.31 B", "Developer test modes use a RUN button instead of ON/OFF."],
 ];
 /* ============================================ */
+/* Glow switch (developer menu > Tweaks): when off, every canvas shadowBlur is forced to 0. */
+(() => {
+  try { window.jaysGlowOff = localStorage.getItem('jaysGlow') !== 'on'; } catch (e) { window.jaysGlowOff = true; }
+  for (const type of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) {
+    const d = type && Object.getOwnPropertyDescriptor(type.prototype, 'shadowBlur');
+    if (d) Object.defineProperty(type.prototype, 'shadowBlur', { ...d, set(v) { d.set.call(this, window.jaysGlowOff ? 0 : v); } });
+  }
+})();
 </script>
 <script>
 /* THEME ENGINE: BLUE (default), RED, ORANGE, YELLOW, DARK GREEN, PINK, OLD BROWN, SILVER, SMOKE, OLED, REACTIVE (last). Border visibility is an independent option. */
@@ -337,8 +345,20 @@ main > .hint{visibility:hidden}
 #emp{border-color:#ffbd55;background:#3a2308;color:#ffe699}
 #shield-btn{border-color:#2dff7a;background:#0a3420;color:#b8ffd6}
 #airdrop-btn{border-color:#5ceaff;background:#08303d;color:#c4f7ff}
-/* Charged laser: FIRE fills red -> blue as it charges, flashes red/blue when full */
-#fire{background:linear-gradient(90deg,#1d6bff 0,#58b0ff var(--chg,0%),#b3162b var(--chg,0%),#b3162b 100%);border-color:#ff5c6e}
+/* Disabled weapons: keep a grey outline so the buttons stay visible */
+#emp:disabled,#shield-btn:disabled,#airdrop-btn:disabled{
+  border-color:#8a96a4 !important;
+  box-shadow:0 0 0 1px #8a96a4;
+  opacity:.55;
+  filter:grayscale(.45)
+}
+html.jays-transparent-borders #emp:disabled,
+html.jays-transparent-borders #shield-btn:disabled,
+html.jays-transparent-borders #airdrop-btn:disabled{
+  border-color:#8a96a4 !important
+}
+/* Charged laser: FIRE fills red -> blue as it charges (same brightness as charged flash), flashes red/blue when full */
+#fire{background:linear-gradient(90deg,#123560 0,#1a4a78 var(--chg,0%),#641320 var(--chg,0%),#641320 100%);border-color:#8a4a55;color:#b9c6da}
 @keyframes laserReadyFlash{0%,49%{background:#123560;border-color:#43678c;box-shadow:0 0 3px #1c4576}50%,100%{background:#641320;border-color:#8a4a55;box-shadow:0 0 3px #7a1826}}
 #fire.laser-ready{animation:laserReadyFlash .4s linear infinite;color:#b9c6da}
 #fire.laser-hold{box-shadow:0 0 14px #fff8;transform:scale(.97)}
@@ -508,8 +528,8 @@ html.jays-transparent-borders select {
     waveIntroDuration: 3.0,
     deathPauseDuration: 2.5,
     maxFrameDelta: 0.25,
-    fixedStep: 1 / 120,
-    maxSubSteps: 30,
+    fixedStep: 1 / 60,
+    maxSubSteps: 8,
     playerShotWidth: 4,
     playerShotHeight: 17,
     enemyShotRadiusX: 4,
@@ -524,7 +544,7 @@ html.jays-transparent-borders select {
     barrierCellHeight: 9,
     barrierBlockWidth: 18,
     barrierBlockHeight: 7.5,
-    maxParticles: 700,
+    maxParticles: 420,
     soundEffectCooldown: 0.025
   });
 
@@ -685,9 +705,7 @@ html.jays-transparent-borders select {
   }
 
   window.addEventListener('load', syncScores);
-  window.addEventListener('online', syncScores);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncScores(); });
-  setInterval(() => { if (!document.hidden && game.mode === 'ready' && Date.now() - lastSync >= 60000) syncScores(); }, 5000);
 
   function persistBoard() {
     memoryBoard = normalizeBoard(memoryBoard);
@@ -901,7 +919,7 @@ html.jays-transparent-borders select {
   let deathTimer = 0;
   let disposed = false;
 
-  const stars = Array.from({ length: 220 }, () => ({
+  const stars = Array.from({ length: 140 }, () => ({
     x: Math.random() * WIDTH,
     y: Math.random() * (HEIGHT + SKY) - SKY,
     size: 0.9 + Math.random() * 2.8,
@@ -915,7 +933,7 @@ html.jays-transparent-borders select {
   const RAIN_SLANT = 0.16;
   const rain = {
     active: false, level: 0, timer: 0, cooldown: 0, sound: null, lastSound: -1,
-    drops: Array.from({ length: 220 }, () => ({
+    drops: Array.from({ length: 140 }, () => ({
       x: Math.random() * WIDTH,
       y: Math.random() * (HEIGHT + SKY) - SKY,
       len: 13 + Math.random() * 10,
@@ -1012,11 +1030,10 @@ html.jays-transparent-borders select {
     if (rain.level <= 0.01) return;
     ctx.save();
     // Brighter, denser streaks only: leave the playfield colours unchanged.
-    ctx.strokeStyle = `rgba(205, 232, 255, ${(0.78 * rain.level).toFixed(3)})`;
+    // No shadowBlur — expensive on mobile and barely visible on thin lines.
+    ctx.strokeStyle = 'rgba(205, 232, 255, ' + (0.78 * rain.level).toFixed(3) + ')';
     ctx.lineWidth = 1.6;
     ctx.lineCap = 'round';
-    ctx.shadowColor = `rgba(145, 205, 255, ${(0.55 * rain.level).toFixed(3)})`;
-    ctx.shadowBlur = 4;
     ctx.beginPath();
     const count = Math.ceil(rain.drops.length * Math.min(1, 0.45 + rain.level * 0.55));
     for (let i = 0; i < count; i++) {
@@ -1101,7 +1118,7 @@ html.jays-transparent-borders select {
     ctx.rotate(sway * 0.12);
   }
 
-  const debris = Array.from({ length: 55 }, () => ({
+  const debris = Array.from({ length: 36 }, () => ({
     x: Math.random(), y: Math.random(), size: 2 + Math.random() * 3,
     speed: 180 + Math.random() * 220, spin: 3 + Math.random() * 6,
     color: ['#c9a66b', '#9a8a70', '#8fae6a', '#b8c4cc'][Math.floor(Math.random() * 4)]
@@ -1355,11 +1372,13 @@ html.jays-transparent-borders select {
     if (effectAllowed()) playTone(1050, 0.13, 'sawtooth', 0.035, 170);
   }
 
-  function hitSound() {
+  function hitSound(volumeScale = 1) {
     if (!effectAllowed()) return;
-    playNoise(0.11, 0.075, 1700);
-    playTone(145, 0.1, 'sine', 0.045, 55);
-    if (Math.random() < 0.45) metalHitSound();
+    const v = Math.max(0, volumeScale);
+    playNoise(0.11, 0.075 * v, 1700);
+    playTone(145, 0.1, 'sine', 0.045 * v, 55);
+    // Skip the sharp metal clink on reduced-volume hits (e.g. abductor) so they stay soft
+    if (v >= 0.5 && Math.random() < 0.45) metalHitSound();
   }
 
   function metalHitSound() {
@@ -1636,8 +1655,8 @@ html.jays-transparent-borders select {
   try { if (!localStorage.getItem('jaysFlashAsked')) window.jaysOptions.flashlight = false; } catch {}
   window.jaysCRTOrder = ['off', 'arcade', 'old', 'oldbw', 'oldbroken', 'oldbwbroken', 'pentile', 'green', 'mono'];
   // Options remember the last setting they were left on (new players start on the defaults above).
-  if (window.jaysOptions.optVer !== 5) { // one-time reset: every option goes to its default once, on every phone
-    Object.assign(window.jaysOptions, { theme: 'blue', borders: false, crt: 'arcade', music: true, speech: 'medium', sound: 'normal', rumble: true, flashlight: false, optVer: 5 });
+  if (window.jaysOptions.optVer !== 6) { // one-time reset: every option goes to its default once, on every phone
+    Object.assign(window.jaysOptions, { theme: 'blue', borders: false, crt: 'arcade', music: true, speech: 'medium', sound: 'normal', rumble: true, flashlight: false, swapRows: false, optVer: 6 });
     try { localStorage.setItem('jaysOptions', JSON.stringify(window.jaysOptions)); } catch {}
     window.jaysTheme?.set('blue'); // the theme engine read the old saved theme before this ran
   }
@@ -1647,8 +1666,8 @@ html.jays-transparent-borders select {
   if (!window.jaysThemeOrder.includes(window.jaysOptions.theme)) window.jaysOptions.theme = 'blue';
   window.jaysOptions.borders = window.jaysOptions.borders === true; // borders default to OFF
   window.jaysOptions.sound = window.jaysOptions.sound === 'broken' ? 'broken' : 'normal';
-  // Control rows: true = movement/fire on top (rows-swapped), false = weapons on top. Default TOP.
-  window.jaysOptions.swapRows = window.jaysOptions.swapRows !== false;
+  // Control rows: true = movement/fire on top (rows-swapped), false = weapons on top / movement+fire on bottom. Default BOTTOM.
+  window.jaysOptions.swapRows = window.jaysOptions.swapRows === true;
   window.jaysTheme?.setBorders(window.jaysOptions.borders);
   window.jaysSpeechOrder = SPEECH_ORDER;
 
@@ -1930,6 +1949,8 @@ html.jays-transparent-borders select {
 
   function setMode(nextMode) {
     if (window.jaysDemo && (nextMode === 'over' || nextMode === 'entry')) { demo.restart = true; game.mode = 'over'; window.jaysMode = 'over'; return; }
+    // Refresh hi-scores when a game ends. A new record already syncs when it is saved.
+    if (nextMode === 'over' && game.mode !== 'entry' && game.mode !== 'over') syncScores();
     if (nextMode === 'over' && game.score > 0 && qualifiesForBoard(game.score) && !game.highScoreSubmitted) nextMode = 'entry';
     game.mode = nextMode;
     window.jaysMode = nextMode;
@@ -2489,9 +2510,9 @@ html.jays-transparent-borders select {
     if (!b) return;
     b.t += dt;
     if (b.t >= b.dur) { laser.beam = null; return; }
-    // Sparks along the beam
+    // Sparks along the beam (capped low — looks similar, less particle thrash)
     const room = CONFIG.maxParticles - entities.particles.length;
-    for (let i = 0; i < Math.min(5, room); i++) {
+    for (let i = 0; i < Math.min(2, room); i++) {
       entities.particles.push({
         x: b.x + (Math.random() - 0.5) * 40, y: Math.random() * b.y0,
         vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 120,
@@ -2643,7 +2664,8 @@ html.jays-transparent-borders select {
 
   // Saved choice of which control row sits on top.
   function applyRowOrder() {
-    document.querySelector('.touch')?.classList.toggle('rows-swapped', window.jaysOptions.swapRows !== false);
+    // swapRows true = movement/fire on top; false (default) = movement/fire on bottom
+    document.querySelector('.touch')?.classList.toggle('rows-swapped', window.jaysOptions.swapRows === true);
   }
   window.jaysApplyRowOrder = applyRowOrder;
 
@@ -2671,7 +2693,7 @@ html.jays-transparent-borders select {
     clearTimeout(resetArmTimer);
     // Full-height column so space above the title matches space below the last button
     // (same even spacing used on OPTIONS / HIGH SCORES).
-    overlay.innerHTML = '<div class="pause-panel"><div class="pause-head"><h2>PAUSED</h2><p class="pause-sub">CHOOSE AN OPTION</p></div><div class="pause-choices"><button class="primary" id="choice-resume" type="button">Ⅱ RESUME</button><button class="primary" id="choice-reset" type="button">↻ RESET GAME</button><button class="primary" id="choice-quit" type="button">↩ RETURN TO MAIN MENU</button><button class="primary" id="choice-end" type="button">✕ QUIT TO MENU</button><button class="primary" id="choice-rows" type="button">⇅ CONTROLS: ' + (window.jaysOptions.swapRows !== false ? 'TOP ROW' : 'BOTTOM ROW') + '</button></div></div>';
+    overlay.innerHTML = '<div class="pause-panel"><div class="pause-head"><h2>PAUSED</h2><p class="pause-sub">CHOOSE AN OPTION</p></div><div class="pause-choices"><button class="primary" id="choice-resume" type="button">Ⅱ RESUME</button><button class="primary" id="choice-reset" type="button">↻ RESET GAME</button><button class="primary" id="choice-quit" type="button">↩ RETURN TO MAIN MENU</button><button class="primary" id="choice-end" type="button">✕ QUIT TO MENU</button><button class="primary" id="choice-rows" type="button">⇅ CONTROLS: ' + (window.jaysOptions.swapRows === true ? 'TOP ROW' : 'BOTTOM ROW') + '</button></div></div>';
   }
 
   function finishGame() {
@@ -2908,7 +2930,7 @@ html.jays-transparent-borders select {
     };
   }
 
-  function destroyAlien(alien, hitX, hitY, bonusMultiplier = 1) {
+  function destroyAlien(alien, hitX, hitY, bonusMultiplier = 1, hitVolume = 1) {
     alien.alive = false;
     alien.swooping = false;
     alien.swapping = false;
@@ -2921,10 +2943,10 @@ html.jays-transparent-borders select {
       addBurst(hitX, hitY, '#ffbd55', 14);
       addBurst(hitX, hitY, '#69eaff', 8);
     }
-    hitSound();
+    hitSound(hitVolume);
   }
 
-  function damageAlien(alien, hitX, hitY, bonusMultiplier = 1) {
+  function damageAlien(alien, hitX, hitY, bonusMultiplier = 1, hitVolume = 1) {
     const currentHp = alien.hp ?? 1;
     if (currentHp > 1) {
       alien.hp = currentHp - 1;
@@ -2933,7 +2955,7 @@ html.jays-transparent-borders select {
       metalHitSound();
       return false;
     }
-    destroyAlien(alien, hitX, hitY, bonusMultiplier);
+    destroyAlien(alien, hitX, hitY, bonusMultiplier, hitVolume);
     return true;
   }
 
@@ -2974,7 +2996,8 @@ html.jays-transparent-borders select {
           };
           if (overlaps(box, abBox)) {
             shot.dead = true;
-            if (damageAlien(ab.alien, ab.x, ab.y, 2)) {
+            // Near-silent impact when the abductor is shot (reward beep is handled separately).
+            if (damageAlien(ab.alien, ab.x, ab.y, 2, 0.03)) {
               resolveAbductorDeath();
             }
             continue;
@@ -5096,10 +5119,18 @@ html.jays-transparent-borders select {
     }
   }
 
-  function saveCivilianReward() {
+  function saveCivilianReward(quiet = false) {
     game.civNoteTimer = 3.4;
     game.civNoteBoost = false;
-    oneUpBeepSound();
+    if (quiet) {
+      // Softer confirmation when the abductor is shot down.
+      if (audioState.enabled) {
+        playTone(1046.5, 0.1, 'square', 0.014, null, 0);
+        playTone(1318.5, 0.12, 'square', 0.012, null, 0.1);
+      }
+    } else {
+      oneUpBeepSound();
+    }
     updateHud();
   }
 
@@ -5135,10 +5166,12 @@ html.jays-transparent-borders select {
       alarmBeep: 0, fireCool: 0.7
     };
     game.abductNoteTimer = 1;
-    swoopSound();
+    // Abduction start: clear but not as loud as a full combat swoop.
     if (effectAllowed()) {
-      playTone(280, 0.35, 'sawtooth', 0.016, 160);
-      playTone(420, 0.3, 'triangle', 0.012, 220, 0.08);
+      playTone(540, 0.24, 'triangle', 0.022, 980);
+      playTone(980, 0.26, 'triangle', 0.018, 360, 0.2);
+      playTone(280, 0.32, 'sawtooth', 0.012, 160);
+      playTone(420, 0.28, 'triangle', 0.009, 220, 0.08);
     }
     return true;
   }
@@ -5164,7 +5197,7 @@ html.jays-transparent-borders select {
     } else {
       civ.state = 'idle';
     }
-    saveCivilianReward();
+    saveCivilianReward(true);
   }
 
   // Arc shield just raised: break off the abduction. Civilians are released (or dropped if already aloft)
@@ -5229,7 +5262,7 @@ html.jays-transparent-borders select {
       if (ab.alarmBeep <= 0) {
         if (effectAllowed()) {
           const high = Math.floor(ab.t * 2) % 2 === 0;
-          playTone(high ? 880 : 560, 0.18, 'sawtooth', 0.018, high ? 640 : 420);
+          playTone(high ? 880 : 560, 0.16, 'sawtooth', 0.012, high ? 640 : 420);
         }
         ab.alarmBeep = 0.45;
       }
@@ -5854,16 +5887,22 @@ html.jays-transparent-borders select {
   }
 
   function updateParticles(dt) {
-    for (const particle of entities.particles) {
+    const list = entities.particles;
+    let w = 0;
+    for (let i = 0; i < list.length; i++) {
+      const particle = list[i];
       particle.vy += (particle.gravity || 0) * dt;
       particle.x += particle.vx * dt;
       particle.y += particle.vy * dt;
       particle.life -= dt;
       const drag = particle.drag ?? 0.985;
-      particle.vx *= Math.pow(drag, dt * 60);
-      particle.vy *= Math.pow(drag, dt * 60);
+      // Approximate pow(drag, dt*60) with a linear blend — same feel, cheaper
+      const k = 1 - (1 - drag) * (dt * 60);
+      particle.vx *= k;
+      particle.vy *= k;
+      if (particle.life > 0) list[w++] = particle;
     }
-    entities.particles = entities.particles.filter(particle => particle.life > 0);
+    list.length = w;
   }
 
   function barrierDamageRatio(barrier) {
@@ -7532,37 +7571,6 @@ html.jays-transparent-borders select {
     ctx.restore();
   }
 
-  function drawShieldIconAt(x, y, size, color, glow) {
-    const s = size / 24;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(s, s);
-    ctx.translate(-12, -12);
-    ctx.shadowBlur = 18;
-    ctx.shadowColor = glow;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(12, 2);
-    ctx.lineTo(4, 5);
-    ctx.lineTo(4, 11.09);
-    ctx.bezierCurveTo(4, 16.14, 7.41, 20.85, 12, 22);
-    ctx.bezierCurveTo(16.59, 20.85, 20, 16.14, 20, 11.09);
-    ctx.lineTo(20, 5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawOneUpBanner(time = 0) {
-    // On-screen shield level banners disabled for a cleaner HUD.
-    return;
-  }
-
-  function drawShieldHitBanner(time = 0) {
-    // On-screen shield level banners disabled for a cleaner HUD.
-    return;
-  }
-
   function drawDroneMark(time) {
     if (droneWarning <= 0 || !droneAlien || !droneAlien.alive) return;
     const ax = droneAlien.swapping ? droneAlien.renderX : droneAlien.x;
@@ -8056,16 +8064,17 @@ html.jays-transparent-borders select {
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 38px system-ui, Segoe UI, sans-serif';
-    ctx.fillStyle = '#c8cdd8';
-    ctx.shadowBlur = 18;
+    const cy = (HEIGHT - SKY) * 0.42;
+    ctx.font = '900 54px system-ui, Segoe UI, sans-serif';
+    ctx.fillStyle = '#e8f0f8';
+    ctx.shadowBlur = 20;
     ctx.shadowColor = '#8a92a0';
-    ctx.fillText('WAVE ' + String(game.wave).padStart(2, '0'), WIDTH / 2, nextTopNotificationY());
-    ctx.font = '800 22px system-ui, Segoe UI, sans-serif';
-    ctx.fillStyle = '#c8cdd8';
-    ctx.shadowBlur = 18;
+    ctx.fillText('WAVE ' + String(game.wave).padStart(2, '0'), WIDTH / 2, cy);
+    ctx.font = '800 30px system-ui, Segoe UI, sans-serif';
+    ctx.fillStyle = '#d0d8e0';
+    ctx.shadowBlur = 16;
     ctx.shadowColor = '#8a92a0';
-    ctx.fillText('DEFEATED', WIDTH / 2, nextTopNotificationY());
+    ctx.fillText('DEFEATED', WIDTH / 2, cy + 48);
     ctx.restore();
   }
 
@@ -8084,11 +8093,11 @@ html.jays-transparent-borders select {
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 38px system-ui, Segoe UI, sans-serif';
-    ctx.fillStyle = '#c8cdd8';
-    ctx.shadowBlur = 18;
+    ctx.font = '900 58px system-ui, Segoe UI, sans-serif';
+    ctx.fillStyle = '#e8f0f8';
+    ctx.shadowBlur = 20;
     ctx.shadowColor = '#8a92a0';
-    ctx.fillText('WAVE ' + String(game.wave).padStart(2, '0'), WIDTH / 2, nextTopNotificationY());
+    ctx.fillText('WAVE ' + String(game.wave).padStart(2, '0'), WIDTH / 2, (HEIGHT - SKY) * 0.42);
     ctx.restore();
   }
 
@@ -8135,14 +8144,27 @@ html.jays-transparent-borders select {
     return [f(rx.top), f(rx.bot)];
   }
 
+  // Cached sky fill (rebuilt only for reactive theme or first use).
+  let skyGradient = null, skyGradientReactive = false;
   function draw(time) {
     ctx.setTransform(1, 0, 0, 1, 0, SKY);
     if (chase && (game.mode === 'playing' || game.mode === 'paused')) { drawChase(time); return; }
-    const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     const rxSky = window.jaysOptions && window.jaysOptions.theme === 'reactive' ? reactiveSky(time) : null;
-    gradient.addColorStop(0, rxSky ? rxSky[0] : '#080d29');
-    gradient.addColorStop(1, rxSky ? rxSky[1] : '#06192b');
-    ctx.fillStyle = gradient;
+    if (rxSky) {
+      const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      gradient.addColorStop(0, rxSky[0]);
+      gradient.addColorStop(1, rxSky[1]);
+      ctx.fillStyle = gradient;
+      skyGradientReactive = true;
+    } else {
+      if (!skyGradient || skyGradientReactive) {
+        skyGradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+        skyGradient.addColorStop(0, '#080d29');
+        skyGradient.addColorStop(1, '#06192b');
+        skyGradientReactive = false;
+      }
+      ctx.fillStyle = skyGradient;
+    }
     ctx.fillRect(0, -SKY, WIDTH, HEIGHT + SKY);
     ctx.save();
     if (game.shakeTimer > 0) {
@@ -8157,30 +8179,50 @@ html.jays-transparent-borders select {
       ctx.fillRect(-30, -SKY - 30, WIDTH + 60, HEIGHT + SKY + 60);
     }
     const menuField = menuOnly || game.mode === 'over' || game.mode === 'paused';
-    for (const star of stars) {
-      star.twinkle += star.twinkleSpeed * 0.016;
-      const pulse = 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(star.twinkle));
-      const alpha = dim * (menuOnly ? (0.85 + pulse * 0.15) : (menuField ? 0.7 + pulse * 0.3 : 0.5 + pulse * 0.35));
-      const sz = star.size * (menuOnly ? 1.35 + pulse * 0.65 : menuField ? 1.05 + pulse * 0.4 : 1);
-      ctx.fillStyle = `rgba(230, 245, 255, ${alpha.toFixed(3)})`;
-      ctx.shadowBlur = menuOnly ? 6 + pulse * 8 : 0;
-      ctx.shadowColor = 'rgba(180, 220, 255, 0.9)';
-      ctx.beginPath();
-      ctx.arc(star.x, star.y, Math.max(0.8, sz * 0.6), 0, Math.PI * 2);
-      ctx.fill();
-      if (sz > 1.4) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${(Math.min(1, alpha + 0.15)).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(star.x, star.y, Math.max(0.5, sz * 0.28), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.shadowBlur = 0;
-      if (game.mode === 'playing' || menuField) {
-        const drift = menuOnly ? star.speed * 0.75 : menuField ? star.speed * 0.5 : star.size * 0.35;
-        star.y += drift;
+    const playingStars = game.mode === 'playing' && !menuField;
+    // In-play stars: simple filled rects, no shadows/arcs (big mobile win).
+    if (playingStars) {
+      for (const star of stars) {
+        star.twinkle += star.twinkleSpeed * 0.016;
+        const pulse = 0.5 + 0.5 * Math.sin(star.twinkle);
+        const alpha = dim * (0.45 + pulse * 0.35);
+        const sz = Math.max(1, star.size * 0.85);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#e6f5ff';
+        ctx.fillRect(star.x, star.y, sz, sz);
+        star.y += star.size * 0.35;
         if (star.y > HEIGHT) {
           star.y = -SKY;
           star.x = Math.random() * WIDTH;
+        }
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      for (const star of stars) {
+        star.twinkle += star.twinkleSpeed * 0.016;
+        const pulse = 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(star.twinkle));
+        const alpha = dim * (menuOnly ? (0.85 + pulse * 0.15) : (menuField ? 0.7 + pulse * 0.3 : 0.5 + pulse * 0.35));
+        const sz = star.size * (menuOnly ? 1.35 + pulse * 0.65 : menuField ? 1.05 + pulse * 0.4 : 1);
+        ctx.fillStyle = 'rgba(230, 245, 255, ' + alpha.toFixed(3) + ')';
+        ctx.shadowBlur = menuOnly ? 6 + pulse * 8 : 0;
+        ctx.shadowColor = 'rgba(180, 220, 255, 0.9)';
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, Math.max(0.8, sz * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+        if (sz > 1.4) {
+          ctx.fillStyle = 'rgba(255, 255, 255, ' + (Math.min(1, alpha + 0.15)).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, Math.max(0.5, sz * 0.28), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+        if (game.mode === 'playing' || menuField) {
+          const drift = menuOnly ? star.speed * 0.75 : menuField ? star.speed * 0.5 : star.size * 0.35;
+          star.y += drift;
+          if (star.y > HEIGHT) {
+            star.y = -SKY;
+            star.x = Math.random() * WIDTH;
+          }
         }
       }
     }
@@ -8286,8 +8328,6 @@ html.jays-transparent-borders select {
     drawTacticalNote();
     drawCivilianNote();
     drawCivilianLostNote();
-    drawOneUpBanner(time);
-    drawShieldHitBanner(time);
     drawRedFlash();
     drawShieldPulse(time);
     drawMotherAttack(time);
@@ -8297,8 +8337,29 @@ html.jays-transparent-borders select {
     drawWhiteFlash();
   }
 
+  // Developer menu > Tweaks: optional 60 FPS cap and FPS counter.
+  const flag = key => { try { return localStorage.getItem(key) === 'on'; } catch { return false; } };
+  window.jaysCap60 = flag('jaysCap60');
+  window.jaysShowFps = flag('jaysShowFps');
+  let nextDue = 0, fpsFrames = 0, fpsSince = 0, fpsEl = null;
+  function countFps(now) {
+    if (!window.jaysShowFps) { fpsEl?.remove(); fpsEl = null; return; }
+    if (!fpsEl) {
+      fpsEl = document.body.appendChild(document.createElement('div'));
+      fpsEl.style.cssText = 'position:fixed;left:6px;top:calc(env(safe-area-inset-top, 0px) + 4px);z-index:2147483000;font:bold 12px monospace;color:#0f0;background:#000;padding:2px 5px;pointer-events:none';
+      fpsFrames = 0; fpsSince = now;
+    }
+    fpsFrames++;
+    if (now - fpsSince >= 500) { fpsEl.textContent = Math.round(fpsFrames * 1000 / (now - fpsSince)) + ' FPS'; fpsFrames = 0; fpsSince = now; }
+  }
+
   function frame(timestamp) {
     if (disposed) return;
+    if (window.jaysCap60) {
+      if (timestamp < nextDue - 2) { animationFrame = requestAnimationFrame(frame); return; }
+      nextDue = (timestamp - nextDue > 1000 / 60 ? timestamp : nextDue) + 1000 / 60;
+    }
+    countFps(timestamp);
     const elapsed = previousFrameTime ? (timestamp - previousFrameTime) / 1000 : 0;
     previousFrameTime = timestamp;
     const frameDelta = Math.min(Math.max(0, elapsed), CONFIG.maxFrameDelta);
@@ -8339,7 +8400,14 @@ html.jays-transparent-borders select {
     }
 
     arcHum();
-    document.querySelector('.touch-row.tactical').style.opacity = arcActive() ? 0.35 : '';
+    if (!frame.tacticalRow) frame.tacticalRow = document.querySelector('.touch-row.tactical');
+    if (frame.tacticalRow) {
+      const nextOp = arcActive() ? '0.35' : '';
+      if (frame._tacticalOp !== nextOp) {
+        frame._tacticalOp = nextOp;
+        frame.tacticalRow.style.opacity = nextOp;
+      }
+    }
     draw(timestamp);
     animationFrame = requestAnimationFrame(frame);
   }
@@ -9116,7 +9184,7 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
 <div class="opt-row"><span>SOUND</span><button type="button" data-opt="sound">NORMAL</button></div>
 <div class="opt-row"><span>RUMBLE</span><button type="button" data-opt="rumble">ON</button></div>
 <div class="opt-row"><span>FLASHLIGHT</span><button type="button" data-opt="flashlight">FLASH: ON</button></div>
-<div class="opt-row"><span>CONTROLS</span><button type="button" data-opt="swapRows">CONTROLS: TOP ROW</button></div>
+<div class="opt-row"><span>CONTROLS</span><button type="button" data-opt="swapRows">CONTROLS: BOTTOM ROW</button></div>
 </div>
 <div class="opt-actions">
 <button class="primary" id="options-reset" type="button">RESET TO DEFAULTS</button>
@@ -9656,7 +9724,7 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
         b.setAttribute('aria-pressed', 'true');
         b.setAttribute('aria-label', 'theme ' + (labels[t] || 'BLUE'));
       } else if (opt === 'swapRows') {
-        const top = window.jaysOptions.swapRows !== false;
+        const top = window.jaysOptions.swapRows === true;
         b.textContent = top ? 'TOP ROW' : 'BOTTOM ROW';
         b.setAttribute('aria-pressed', 'true');
         b.setAttribute('aria-label', 'controls ' + (top ? 'top row' : 'bottom row'));
@@ -9680,7 +9748,7 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
   }
   function doReset() {
     const defs = { theme: 'blue', borders: false, crt: 'arcade', music: true, speech: 'medium', sound: 'normal', rumble: true };
-    window.jaysOptions.swapRows = true; // controls back on the top row (saved by the calls below)
+    window.jaysOptions.swapRows = false; // movement/fire on the bottom row (saved by the calls below)
     try { localStorage.setItem('jaysOptions', JSON.stringify(window.jaysOptions)); } catch {}
     window.jaysApplyRowOrder?.();
     Object.keys(defs).forEach(k => window.jaysSetOption(k, defs[k]));
@@ -10394,6 +10462,19 @@ main > .hint{display:none}
         document.getElementById('start')?.click();
       };
     }
+    section('TWEAKS');
+    for (const [label, name, key] of [['FPS COUNTER', 'jaysShowFps', 'jaysShowFps'], ['60 FPS CAP', 'jaysCap60', 'jaysCap60']]) {
+      toggle(label, () => window[name], () => {
+        window[name] = !window[name];
+        localStorage.setItem(key, window[name] ? 'on' : 'off');
+      });
+    }
+
+    toggle('GLOW EFFECTS', () => !window.jaysGlowOff, () => {
+      window.jaysGlowOff = !window.jaysGlowOff;
+      localStorage.setItem('jaysGlow', window.jaysGlowOff ? 'off' : 'on');
+    });
+
     const idle = setInterval(() => window.jaysResetIdle?.(), 500); // no intro demo behind the menu
     const close = add('button', 'CLOSE', BUTTON + 'background:#7a0f1c;width:100%;margin-top:16px');
     close.type = 'button';
@@ -10461,9 +10542,6 @@ main > .hint{display:none}
 })();
 </script>
 </body></html>
-<style>
-
-</style>
 <style>
 
 /* Left, fire and right: three equal buttons across one row. */
