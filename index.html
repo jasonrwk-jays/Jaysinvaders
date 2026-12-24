@@ -5,10 +5,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.35 B";
+window.UPDATE_VERSION = "0.8.36 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.36 B", "Keeps a backup of the upload details."],
   ["0.8.35 B", "Small improvements."],
   ["0.8.34 B", "Upload details are saved as you type."],
   ["0.8.33 B", "Developer menu can upload a release to GitHub."],
@@ -10132,6 +10133,19 @@ main > .hint{display:none}
     add('div', 'A copy with your saved URLs, version number and text written in. Upload it to GitHub.', 'font-size:12px;opacity:.8;margin-top:4px');
 
     section('UPLOAD TO GITHUB');
+    // Second copy of the upload details in IndexedDB, used to refill the boxes if they come up blank.
+    const backup = (mode, run) => new Promise(done => {
+      try {
+        const open = indexedDB.open('jays-backup', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('kv');
+        open.onerror = () => done(null);
+        open.onsuccess = () => {
+          const db = open.result, tx = db.transaction('kv', mode), req = run(tx.objectStore('kv'));
+          tx.oncomplete = () => { db.close(); done(req.result); };
+          tx.onabort = () => { db.close(); done(null); };
+        };
+      } catch { done(null); }
+    });
     const field = (label, key, type) => {
       add('div', label, 'font-size:12px;opacity:.8');
       const input = add('input', '', FIELD);
@@ -10139,7 +10153,16 @@ main > .hint{display:none}
       input.spellcheck = false;
       input.autocapitalize = 'off';
       input.value = get(key) || '';
-      input.addEventListener('input', () => { try { localStorage.setItem(key, input.value.trim()); } catch { status.textContent = 'This device could not save that.'; } });
+      input.addEventListener('input', () => {
+        backup('readwrite', store => store.put(input.value.trim(), key));
+        try { localStorage.setItem(key, input.value.trim()); } catch { status.textContent = 'This device could not save that.'; }
+      });
+      if (input.value) backup('readwrite', store => store.put(input.value, key));
+      else backup('readonly', store => store.get(key)).then(saved => {
+        if (!saved || input.value) return;
+        input.value = saved;
+        try { localStorage.setItem(key, saved); } catch {}
+      });
       return input;
     };
     const repoInput = field('Repository (username/name)', 'upl-repo', 'text');
