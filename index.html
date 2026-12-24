@@ -10190,6 +10190,11 @@ main > .hint{display:none}
     add('div', 'Choose your new index.html and it publishes straight away.', 'font-size:12px;opacity:.8;margin-top:4px');
     const status = add('div', 'Publishes with the version number and What\'s New text above.', 'font-size:12px;margin-top:4px;overflow-wrap:anywhere');
     const publish = async chosen => {
+      // Show the message under the button that was tapped.
+      (chosen ? sendFile : send).nextSibling.after(status);
+      status.style.color = '';
+      status.style.fontWeight = '';
+      status.style.fontSize = '12px';
       const version = verInput.value.trim(), repo = repoInput.value.trim(), token = tokenInput.value.trim();
       const dir = dirInput.value.trim().replace(/^\/+|\/+$/g, '');
       if (!/^[\w. -]+$/.test(version)) { status.textContent = 'Check the version number.'; return; }
@@ -10200,7 +10205,10 @@ main > .hint{display:none}
       try {
         await uploadBuild(version, notesInput.value.trim(), repo, dir, token, chosen);
         try { localStorage.setItem('upl-repo', repo); localStorage.setItem('upl-dir', dir); localStorage.setItem('upl-token', token); } catch {}
-        status.textContent = 'Uploaded ' + version + '. GitHub can take a minute or two to show it.';
+        status.textContent = '✓ PUBLISHED ' + version + '. GitHub can take a minute or two to show it.';
+        status.style.color = '#3dff6e';
+        status.style.fontWeight = 'bold';
+        status.style.fontSize = '16px';
       } catch (e) {
         status.textContent = 'Upload failed. ' + (e.message || 'That is not a game file, or it could not be read.');
         send.disabled = sendFile.disabled = false;
