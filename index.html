@@ -37,10 +37,13 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.47 B";
+window.UPDATE_VERSION = "0.8.48 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.48 B", "\n"],
+  ["0.8.49 B", "The game now tells you when there is a new app to download."],
+  ["0.8.48 B", "Small improvements."],
   ["0.8.47 B", "Options can now offer a new app download."],
   ["0.8.46 B", "Small improvements."],
   ["0.8.45 B", "Livelier alien chase. Developer menu export and import."],
@@ -10305,11 +10308,13 @@ main > .hint{display:none}
   const seen = () => { try { return localStorage.getItem(KEY); } catch { return window.UPDATE_VERSION; } };
   const block = e => { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'Enter' || e.key === 'Escape') close(); };
   function close() {
+    const firstTime = seen() === null;
     try { localStorage.setItem(KEY, window.UPDATE_VERSION); } catch {}
     removeEventListener('keydown', block, true);
     box?.remove(); box = null;
     clearInterval(timer);
     window.jaysResetIdle?.();
+    window.jaysOfferApp?.(firstTime);
   }
   const timer = setInterval(() => {
     if (box) { window.jaysResetIdle?.(); return; }        // no intro demo behind the message
@@ -10839,14 +10844,14 @@ main > .hint{display:none}
 }
 </style>
 <script>
-/* DOWNLOAD NEW APP: appears on Android only once JaysInvaders.apk has been uploaded next to the game. */
+/* DOWNLOAD NEW APP: an Options button, plus a question after What's New when the app file has changed. */
 (() => {
   const button = document.getElementById('options-apk');
   if (!button || !location.protocol.startsWith('http') || !/Android/i.test(navigator.userAgent)) return;
   const file = new URL('JaysInvaders.apk', location.href).href;
+  const KEY = 'jaysApkSeen';
   fetch(file, { method: 'HEAD', cache: 'no-store' }).then(res => { if (res.ok) button.style.display = ''; }).catch(() => {});
-  button.addEventListener('click', e => {
-    e.stopPropagation();
+  function download() {
     const link = document.createElement('a');
     link.href = file + '?t=' + Date.now();
     link.download = 'JaysInvaders.apk';
@@ -10854,7 +10859,46 @@ main > .hint{display:none}
     document.body.appendChild(link);
     link.click();
     link.remove();
-  });
+  }
+  // A short code taken from the end of the app file, which changes whenever the app is rebuilt.
+  async function fingerprint() {
+    const res = await fetch(file + '?check=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=-65536' } });
+    if (!res.ok) return null;
+    const hash = await crypto.subtle.digest('SHA-256', await res.arrayBuffer());
+    return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function ask() {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:rgba(5,11,32,.96);color:#dff3ff;text-align:center;font:800 16px/1.5 system-ui,Segoe UI,sans-serif';
+    const text = document.createElement('div');
+    text.style.maxWidth = '320px';
+    text.textContent = 'Would you like to update the base app? When it has downloaded, tap the file to install it.';
+    box.appendChild(text);
+    const idle = setInterval(() => window.jaysResetIdle?.(), 300);
+    const block = e => { e.stopImmediatePropagation(); e.preventDefault(); };
+    const done = () => { clearInterval(idle); removeEventListener('keydown', block, true); box.remove(); window.jaysResetIdle?.(); };
+    for (const [label, yes] of [['YES', true], ['NOT NOW', false]]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = 'width:220px;min-height:46px;border:0;border-radius:10px;color:#fff;font:800 15px system-ui,Segoe UI,sans-serif;background:' + (yes ? '#087f9b' : '#122c49');
+      b.onclick = e => { e.stopPropagation(); if (yes) download(); done(); };
+      box.appendChild(b);
+    }
+    addEventListener('keydown', block, true);
+    document.body.appendChild(box);
+  }
+  // Asked once for each new app file. A first-time player has only just installed, so is not asked.
+  window.jaysOfferApp = async firstTime => {
+    if (matchMedia('(display-mode: standalone)').matches) return;   // installed web app, not the APK
+    try {
+      const code = await fingerprint();
+      if (!code || localStorage.getItem(KEY) === code) return;
+      localStorage.setItem(KEY, code);
+      if (!firstTime) ask();
+    } catch {}                                                     // offline: try again after the next update
+  };
+  button.addEventListener('click', e => { e.stopPropagation(); download(); });
 })();
 </script>
 </body></html>
