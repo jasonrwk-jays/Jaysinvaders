@@ -37,10 +37,12 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.45 B";
+window.UPDATE_VERSION = "0.8.47 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.47 B", "Options can now offer a new app download."],
+  ["0.8.46 B", "Small improvements."],
   ["0.8.45 B", "Livelier alien chase. Developer menu export and import."],
   ["0.8.44 B", "Small improvements."],
   ["0.8.43 B", "Small improvements."],
@@ -9356,6 +9358,7 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
 </div>
 <div class="opt-actions">
 <button class="primary" id="options-reset" type="button">RESET TO DEFAULTS</button>
+<button class="primary" id="options-apk" type="button" style="display:none">DOWNLOAD NEW APP</button>
 <button class="primary" id="options-back" type="button">RETURN TO START SCREEN</button>
 </div>
 </div></div>
@@ -10835,6 +10838,25 @@ main > .hint{display:none}
   #hiscores-box>.hs-actions{padding:0!important}
 }
 </style>
+<script>
+/* DOWNLOAD NEW APP: appears on Android only once JaysInvaders.apk has been uploaded next to the game. */
+(() => {
+  const button = document.getElementById('options-apk');
+  if (!button || !location.protocol.startsWith('http') || !/Android/i.test(navigator.userAgent)) return;
+  const file = new URL('JaysInvaders.apk', location.href).href;
+  fetch(file, { method: 'HEAD', cache: 'no-store' }).then(res => { if (res.ok) button.style.display = ''; }).catch(() => {});
+  button.addEventListener('click', e => {
+    e.stopPropagation();
+    const link = document.createElement('a');
+    link.href = file + '?t=' + Date.now();
+    link.download = 'JaysInvaders.apk';
+    link.target = '_blank';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  });
+})();
+</script>
 </body></html>
 <style>
 

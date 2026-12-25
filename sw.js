@@ -1,4 +1,4 @@
-const CACHE = 'jays-invaders-v5';
+const CACHE = 'jays-invaders-v6';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 const WAIT_MS = 4000;   // how long to wait for the server before using the saved copy
 
@@ -32,6 +32,7 @@ self.addEventListener('fetch', e => {
   // Every address of the game (./, ./index.html, ?v=...) shares one saved copy, so it cannot go stale.
   const url = new URL(req.url);
   url.search = '';
+  if (url.pathname.endsWith('.apk')) return;   // app downloads go straight to the server
   const key = req.mode === 'navigate' ? './index.html' : url.href;
 
   const off = caches.open(SETTINGS).then(c => c.match('./auto-updates-off')).then(Boolean).catch(() => false);
