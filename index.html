@@ -37,12 +37,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.43 B";
+window.UPDATE_VERSION = "0.8.44 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
-  ["0.8.43 B", "\n"],
-  ["0.8.42 B", "\n"],
+  ["0.8.44 B", "\n"],
   ["0.8.40 B", "OK after installing now reminds you to play from the installed icon."],
   ["0.8.39 B", "Not Now on the install screen goes full screen."],
   ["0.8.38 B", "Developer menu can upload a chosen file."],
@@ -10442,22 +10441,93 @@ main > .hint{display:none}
         input.value = url || fallback;
         notify('URL SAVED');
       };
+      return input;
     };
 
     const head = add('h2', 'DEVELOPER MENU', 'margin:0 0 12px;text-align:center;color:#ff5566');
-    const section = text => add('h3', text, 'margin:18px 0 8px;text-align:center;color:#ff5566;border-top:1px solid #ff5566;padding-top:12px');
+    const section = text => add('h3', text, 'margin:48px 0 14px;text-align:center;color:#ff5566;border-top:2px solid #ff5566;padding-top:20px');
+    section('EXPORT AND IMPORT');
+    const exportButton = add('button', 'EXPORT TO FILE', BUTTON + 'width:100%;background:#d61f33');
+    exportButton.type = 'button';
+    const importButton = add('button', 'IMPORT FROM FILE', BUTTON + 'width:100%;background:#7a0f1c;margin-top:10px');
+    importButton.type = 'button';
+    const importFile = add('input', '', 'display:none');
+    importFile.type = 'file';
+    importFile.accept = '.json,application/json';
+    const backupNote = add('div', 'The file includes your GitHub token, so keep it private.', 'font-size:12px;opacity:.8;margin-top:6px');
+    const SWITCHES = ['jaysAutoUpdate', 'jaysScoreUpdates', 'jaysShowFps', 'jaysCap60', 'jaysGlow'];
+    exportButton.onclick = () => {
+      try {
+        const switches = {};
+        for (const key of SWITCHES) { const value = get(key); if (value !== null) switches[key] = value; }
+        const data = { app: 'jays-dev-settings', version: verInput.value, notes: notesInput.value,
+          updateUrl: updateInput.value.trim(), scoreUrl: scoreInput.value.trim(),
+          repo: repoInput.value.trim(), folder: dirInput.value.trim(), token: tokenInput.value.trim(),
+          switches, events: eventPrefs };
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+        link.download = 'jays-dev-settings.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        backupNote.textContent = 'Exported jays-dev-settings.json. It includes your GitHub token, so keep it private.';
+      } catch { backupNote.textContent = 'Export failed on this device.'; }
+    };
+    importButton.onclick = () => { importFile.value = ''; importFile.click(); };
+    importFile.onchange = async () => {
+      const file = importFile.files[0];
+      if (!file) return;
+      let data;
+      try { data = JSON.parse(await file.text()); } catch {}
+      if (data?.app !== 'jays-dev-settings') { backupNote.textContent = 'That is not a developer settings file.'; return; }
+      try {
+        for (const [key, value] of [['upl-repo', data.repo], ['upl-dir', data.folder], ['upl-token', data.token]]) {
+          if (typeof value !== 'string') continue;
+          localStorage.setItem(key, value);
+          await backup('readwrite', store => store.put(value, key));
+        }
+        for (const [key, url, fallback] of [['jaysUpdateUrl', data.updateUrl, window.JAYS_UPDATE_URL || location.origin + location.pathname],
+          ['jaysScoreUrl', data.scoreUrl, window.jaysDefaultScoreUrl]]) {
+          if (typeof url !== 'string') continue;
+          const changed = (get(key) || fallback) !== url;
+          if (/^https:\/\/\S+$/.test(url) && url !== String(fallback).replace(/\/+$/, '')) localStorage.setItem(key, url);
+          else localStorage.removeItem(key);
+          if (changed && key === 'jaysScoreUrl') localStorage.removeItem('jaysSharedBoard');
+        }
+        for (const key of SWITCHES) {
+          const value = data.switches?.[key];
+          if (value === 'on' || value === 'off') localStorage.setItem(key, value);
+          else localStorage.removeItem(key);
+        }
+        window.jaysShowFps = get('jaysShowFps') === 'on';
+        window.jaysCap60 = get('jaysCap60') === 'on';
+        window.jaysGlowOff = get('jaysGlow') === 'off';
+        for (const [id] of TESTS) eventPrefs[id] = data.events?.[id] !== false;
+        saveEventPrefs();
+        syncSw();
+        window.jaysPaintFlags?.();
+      } catch { backupNote.textContent = 'This device could not save the imported data.'; return; }
+      // Rebuild the menu so every box and switch shows the imported values.
+      close.onclick();
+      openDevMenu();
+      const menu = document.getElementById('dev-menu');
+      if (typeof data.version === 'string' && !window.UPDATE_HISTORY.some(h => h[0] === data.version.trim())) menu.querySelector('input[data-ver]').value = data.version;
+      if (typeof data.notes === 'string') menu.querySelector('textarea').value = data.notes;
+      notify('SETTINGS IMPORTED');
+    };
+
     section('UPDATES AND HI SCORES');
     toggle('UPDATES', () => !isOff(), () => { localStorage.setItem('jaysAutoUpdate', isOff() ? 'on' : 'off'); syncSw(); });
-    urlField('Update URL', 'jaysUpdateUrl', window.JAYS_UPDATE_URL || location.origin + location.pathname);
+    const updateInput = urlField('Update URL', 'jaysUpdateUrl', window.JAYS_UPDATE_URL || location.origin + location.pathname);
     toggle('HISCORE UPDATES', () => get('jaysScoreUpdates') !== 'off',
       () => localStorage.setItem('jaysScoreUpdates', get('jaysScoreUpdates') === 'off' ? 'on' : 'off'));
-    urlField('Hiscore database URL', 'jaysScoreUrl', window.jaysDefaultScoreUrl, () => localStorage.removeItem('jaysSharedBoard'));
+    const scoreInput = urlField('Hiscore database URL', 'jaysScoreUrl', window.jaysDefaultScoreUrl, () => localStorage.removeItem('jaysSharedBoard'));
 
     const FIELD = 'box-sizing:border-box;width:100%;margin:4px 0;padding:8px;background:#1a0104;color:#fff;border:1px solid #ff5566;border-radius:6px;font:12px monospace;user-select:text;-webkit-user-select:text';
     section("VERSION AND WHAT'S NEW");
     add('div', 'New version number', 'font-size:12px;opacity:.8');
     const verInput = add('input', '', FIELD);
     verInput.value = nextVersion(window.UPDATE_VERSION);
+    verInput.dataset.ver = '1';
     add('div', "What's new text", 'font-size:12px;opacity:.8');
     const notesInput = add('textarea', '', FIELD + ';min-height:90px;resize:vertical');
     // Keep one intentional blank line beneath the What's New heading; text starts below it.
@@ -10512,6 +10582,25 @@ main > .hint{display:none}
     const repoInput = field('Repository (username/name)', 'upl-repo', 'text');
     const dirInput = field('Folder (blank for the top level)', 'upl-dir', 'text');
     const tokenInput = field('GitHub token (saved on this device)', 'upl-token', 'password');
+    const saveInfo = add('button', 'SAVE GITHUB INFO', BUTTON + 'width:100%;background:#7a0f1c;margin-top:6px');
+    saveInfo.type = 'button';
+    const saveNote = add('div', 'Keeps the repository, folder and token on this device.', 'font-size:12px;opacity:.8;margin-top:4px');
+    saveInfo.onclick = async () => {
+      saveInfo.disabled = true;
+      // Ask the browser not to clear this game's storage when space runs low.
+      try { navigator.storage?.persist?.().catch(() => {}); } catch {}
+      let ok = true;
+      for (const [key, input] of [['upl-repo', repoInput], ['upl-dir', dirInput], ['upl-token', tokenInput]]) {
+        const value = input.value.trim();
+        let local = false;
+        try { localStorage.setItem(key, value); local = localStorage.getItem(key) === value; } catch {}
+        const copied = await backup('readwrite', store => store.put(value, key)) !== null;
+        if (!local) { try { localStorage.removeItem(key); } catch {} }
+        if (!local && !copied) ok = false;
+      }
+      saveNote.textContent = ok ? '✓ GitHub info saved on this device.' : 'This device could not save that.';
+      saveInfo.disabled = false;
+    };
     const publishButton = label => {
       const b = add('button', label, BUTTON + 'width:100%;background:#d61f33;margin-top:10px');
       b.type = 'button';
