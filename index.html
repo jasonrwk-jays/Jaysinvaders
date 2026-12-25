@@ -37,11 +37,14 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.44 B";
+window.UPDATE_VERSION = "0.8.45 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
-  ["0.8.44 B", "\n"],
+  ["0.8.45 B", "Livelier alien chase. Developer menu export and import."],
+  ["0.8.44 B", "Small improvements."],
+  ["0.8.43 B", "Small improvements."],
+  ["0.8.42 B", "Small improvements."],
   ["0.8.40 B", "OK after installing now reminds you to play from the installed icon."],
   ["0.8.39 B", "Not Now on the install screen goes full screen."],
   ["0.8.38 B", "Developer menu can upload a chosen file."],
@@ -6079,7 +6082,7 @@ html.jays-transparent-borders select {
 
   // Where the alien ship is: it weaves about and looks closer the more you hit it.
   function chaseTarget() {
-    const t = chase.phase === 'chase' ? chase.t * 1.2 : 0; // 1.2 = weave speed
+    const t = chase.phase === 'chase' ? chase.t * 1.6 : 0; // 1.6 = weave speed
     const near = chase.hits / CHASE.hits;
     return {
       x: WIDTH / 2 + Math.sin(t * 0.9) * 250 + Math.sin(t * 2.1 + 1) * 55,
@@ -6102,10 +6105,8 @@ html.jays-transparent-borders select {
       const q = smooth(clamp01((p - 0.15) / 0.85));
       g.ax = lerp(WIDTH / 2, T.x, q); g.ay = lerp(30, T.y, q); g.as = lerp(0.25, T.s, q);
       g.boost = 1 + 2.2 * Math.sin(Math.PI * p);
-    } else if (c.phase === 'chase') {
-      g.sy = flightY + Math.sin(c.t * 2.2) * 4;
-    } else if (c.phase === 'result') {
-      g.sy = flightY + Math.sin(c.t * 2.2) * 4;
+    } else if (c.phase === 'chase' || c.phase === 'result') {
+      g.sy = flightY;
     } else {
       const p = clamp01(c.t / CHASE.land);
       g.dy = CHASE_WORLD * (1 - p) * (1 - p);
@@ -6116,12 +6117,19 @@ html.jays-transparent-borders select {
       g.boost = 1 + 1.6 * Math.sin(Math.PI * p);
       g.p = p;
     }
+    // Your ship never holds still: it weaves and surges the whole flight, settling only to land.
+    const k = c.phase === 'takeoff' ? smooth(clamp01((c.t / CHASE.takeoff - 0.35) / 0.65))
+      : c.phase === 'return' ? 1 - smooth(clamp01(g.p / 0.65)) : 1;
+    const t = c.spin;
+    g.sx = Math.max(30, Math.min(WIDTH - 30, g.sx + (Math.sin(t * 3.1) * 38 + Math.sin(t * 5.3) * 12) * k));
+    g.sy += (Math.sin(t * 2.3) * 24 + Math.sin(t * 4.7) * 7) * k;
+    g.bank = (Math.cos(t * 3.1) * 0.16 + Math.cos(t * 5.3) * 0.07) * k;
     return g;
   }
 
   function chasePhase(name) {
     chase.phase = name; chase.t = 0; chase.ms = 0; chase.shots = [];
-    if (name === 'return') chase.rx = chase.x;
+    if (name === 'return') chase.rx = chase.x; // the weave is added on top, so no jump
   }
 
   function chaseBurst(x, y, n, speed, colors, life, size, g = 0) {
@@ -6162,13 +6170,13 @@ html.jays-transparent-borders select {
     } else if (c.phase === 'chase') {
       const dir = (input.keys.ArrowRight || input.keys.d || input.keys.D || input.held.right ? 1 : 0) -
         (input.keys.ArrowLeft || input.keys.a || input.keys.A || input.held.left ? 1 : 0);
-      c.x = Math.max(40, Math.min(WIDTH - 40, c.x + dir * 380 * dt));
+      c.x = Math.max(40, Math.min(WIDTH - 40, c.x + dir * 460 * dt));
       c.cool -= dt;
       if ((input.keys[' '] || input.held.fire) && c.cool <= 0) {
-        c.shots.push({ x: c.x, y: g.sy - 26 });
+        c.shots.push({ x: g.sx, y: g.sy - 26 });
         c.cool = 0.24;
         playTone(720, 0.07, 'square', 0.02, 260);
-        chaseBurst(c.x, g.sy - 26, 4, 90, ['#d9ffff', '#55efff'], 0.18, 2);
+        chaseBurst(g.sx, g.sy - 26, 4, 90, ['#d9ffff', '#55efff'], 0.18, 2);
       }
       const T = chaseTarget();
       const left = CHASE.time - c.t;
@@ -6406,6 +6414,32 @@ html.jays-transparent-borders select {
     }
   }
 
+  // Stars stream out from far ahead, growing and streaking as they pass you.
+  function drawChaseWarp(strength, g) {
+    const c = chase, cx = WIDTH / 2 + (g.ax - WIDTH / 2) * 0.3, cy = 170;
+    const reach = Math.hypot(WIDTH, HEIGHT + SKY);
+    const spawn = (near) => ({ a: Math.random() * Math.PI * 2, d: near ? 15 + Math.random() * reach * 0.8 : 15 + Math.random() * 90, v: 0.8 + Math.random() * 0.9 });
+    if (!c.warp) c.warp = Array.from({ length: 130 }, () => spawn(true));
+    const dt = Math.min(0.05, Math.max(0, c.spin - (c.warpAt ?? c.spin)));
+    c.warpAt = c.spin;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < c.warp.length; i++) {
+      let s = c.warp[i];
+      s.d *= Math.exp(s.v * 1.5 * dt);
+      if (s.d > reach) s = c.warp[i] = spawn(false);
+      const near = Math.min(1, s.d / 500), tail = s.d * (1 - 0.09 * s.v);
+      const cos = Math.cos(s.a), sin = Math.sin(s.a);
+      ctx.strokeStyle = `rgba(230,245,255,${(strength * (0.2 + 0.7 * near)).toFixed(3)})`;
+      ctx.lineWidth = 0.8 + near * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + cos * tail, cy + sin * tail);
+      ctx.lineTo(cx + cos * s.d, cy + sin * s.d);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawChaseWorld(time, dy) {
     ctx.save();
     ctx.translate(0, dy);
@@ -6614,7 +6648,11 @@ html.jays-transparent-borders select {
     ctx.fillRect(-30, -SKY - 30, WIDTH + 60, HEIGHT + SKY + 60);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.fillRect(-30, -SKY - 30, WIDTH + 60, HEIGHT + SKY + 60);
-    drawChaseStars(g.boost);
+    // Ordinary sky near the ground, stars rushing at you once you are up and chasing.
+    const warp = c.phase === 'takeoff' ? smooth(clamp01((c.t / CHASE.takeoff - 0.15) / 0.85))
+      : c.phase === 'return' ? 1 - smooth(clamp01(g.p / 0.5)) : 1;
+    if (warp < 1) { ctx.save(); ctx.globalAlpha = 1 - warp; drawChaseStars(g.boost); ctx.restore(); }
+    if (warp > 0) drawChaseWarp(warp, g);
     ctx.shadowBlur = 0;
     ctx.strokeStyle = 'rgba(50,140,200,.09)';
     ctx.lineWidth = 1;
@@ -6651,7 +6689,11 @@ html.jays-transparent-borders select {
     for (const s of c.shots) ctx.fillRect(s.x - 2, s.y - 12, 4, 22);
     ctx.restore();
 
-    drawChaseShip(g.sx, g.sy, 1, g.thrust, g.gear, time);
+    ctx.save();
+    ctx.translate(g.sx, g.sy);
+    ctx.rotate(g.bank);
+    drawChaseShip(0, 0, 1, g.thrust, g.gear, time);
+    ctx.restore();
 
     // Sparks, exhaust, smoke and shockwaves.
     ctx.save();
@@ -10734,13 +10776,22 @@ main > .hint{display:none}
     fullChecked = true;
     return found && found[1];
   }
+  // Only a higher number counts, so a newer test file is never swapped for the older online game.
+  const isNewer = (a, b) => {
+    const x = String(a).match(/\d+/g) || [], y = String(b).match(/\d+/g) || [];
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+      const d = Number(x[i] || 0) - Number(y[i] || 0);
+      if (d) return d > 0;
+    }
+    return false;
+  };
   async function check() {
     if (isOff() || busy || document.hidden || !['ready', undefined].includes(window.jaysMode)) return;   // never during a game
     busy = true;
     try {
       const custom = get('jaysUpdateUrl') || window.JAYS_UPDATE_URL;
       const latest = await latestVersion(custom || 'index.html');
-      if (latest && latest !== window.UPDATE_VERSION && sessionStorage.getItem('jaysReloaded') !== latest) {
+      if (latest && isNewer(latest, window.UPDATE_VERSION) && sessionStorage.getItem('jaysReloaded') !== latest) {
         sessionStorage.setItem('jaysReloaded', latest);       // one try per version, so it cannot loop
         location.replace((custom || location.pathname) + '?v=' + encodeURIComponent(latest));
       }

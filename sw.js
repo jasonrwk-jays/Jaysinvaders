@@ -1,4 +1,4 @@
-const CACHE = 'jays-invaders-v4';
+const CACHE = 'jays-invaders-v5';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 const WAIT_MS = 4000;   // how long to wait for the server before using the saved copy
 
@@ -29,6 +29,11 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (new URL(req.url).searchParams.has('check')) return;   // version check always goes to the server
 
+  // Every address of the game (./, ./index.html, ?v=...) shares one saved copy, so it cannot go stale.
+  const url = new URL(req.url);
+  url.search = '';
+  const key = req.mode === 'navigate' ? './index.html' : url.href;
+
   const off = caches.open(SETTINGS).then(c => c.match('./auto-updates-off')).then(Boolean).catch(() => false);
   const remember = async res => {
     if (req.mode === 'navigate' && res && res.ok) {
@@ -43,7 +48,7 @@ self.addEventListener('fetch', e => {
       const res = await fetch(req.url, { cache: 'no-cache' });   // always check for a newer file
       if (res.status === 200) {
         const cache = await caches.open(CACHE);
-        await cache.put(req, res.clone()).catch(() => {});
+        await cache.put(key, res.clone()).catch(() => {});
       }
       return res;
     } catch (err) {
@@ -57,14 +62,13 @@ self.addEventListener('fetch', e => {
       const saved = req.mode === 'navigate' && await (await caches.open(SETTINGS)).match(LAST_PAGE);
       if (saved) return saved;
       const store = await caches.open(CACHE);
-      const copy = await store.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' && await store.match('./index.html'));
+      const copy = await store.match(key);
       const res = copy || await fetch(req);
       await remember(res);
       return res;
     }
     const cache = await caches.open(CACHE);
-    let cached = await cache.match(req, { ignoreSearch: true });
-    if (!cached && req.mode === 'navigate') cached = await cache.match('./index.html');
+    const cached = await cache.match(key);
     if (!cached) {
       const first = await update;
       await remember(first);
