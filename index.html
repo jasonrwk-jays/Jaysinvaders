@@ -8806,7 +8806,7 @@ html.jays-transparent-borders select {
   // After 1 min 45 s with no input on the main menu, the game plays itself: silent, no controls.
   // Any touch, click or key press returns to the main menu (and the rolling intro loop), and the timer restarts.
   const DEMO_IDLE_MS = 105000;
-  const DEMO_LENGTH_MS = 30000; // the demo plays for 30 seconds, then returns to the menu and intro loop
+  const DEMO_LENGTH_MS = 45000; // the demo plays for 45 seconds, then returns to the menu and intro loop
   const demo = { timer: 0, active: false, restart: false, laserPhase: 0, laserT: 0, tacT: 3, idleSince: performance.now(), cover: null };
   window.jaysDemo = false;
 
@@ -9176,7 +9176,12 @@ html.jays-transparent-borders select {
   0%,100%{opacity:.48;text-shadow:0 0 4px #00bde8}
   50%{opacity:1;text-shadow:0 0 18px #00d9ff,0 0 30px #007fa8}
 }
-#instr h2,#options h2,#hiscores h2,.overlay.home .home-title{
+#instr h2,#options h2,#hiscores h2{
+  animation:screenHeaderPhase 2.2s ease-in-out infinite;
+}
+/* Keep JAYS INVADERS steady; only the ADVANCED word phases. */
+.overlay.home .home-title > span{
+  display:inline-block;
   animation:screenHeaderPhase 2.2s ease-in-out infinite;
 }
 /* The entire top-ranked score row pulses in the exact opposite phase to the header. */
@@ -9184,7 +9189,7 @@ html.jays-transparent-borders select {
   animation:screenHeaderPhase 2.2s ease-in-out infinite reverse;
 }
 @media(prefers-reduced-motion:reduce){
-  #instr h2,#options h2,#hiscores h2,.overlay.home .home-title,
+  #instr h2,#options h2,#hiscores h2,.overlay.home .home-title > span,
   #hiscores-list .hs-table-row:first-child{animation:none;opacity:1}
 }
 
