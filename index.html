@@ -37,10 +37,12 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.51 B";
+window.UPDATE_VERSION = "0.8.49 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.53 B", "Removed the app download button from Options."],
+  ["0.8.52 B", "Small improvements."],
   ["0.8.51 B", "No longer offers an app you have already downloaded."],
   ["0.8.50 B", "Small improvements."],
   ["0.8.49 B", "The game now tells you when there is a new app to download."],
@@ -9362,7 +9364,6 @@ html .opt-row button[data-opt="theme"].th-oled{background:#000 !important;border
 </div>
 <div class="opt-actions">
 <button class="primary" id="options-reset" type="button">RESET TO DEFAULTS</button>
-<button class="primary" id="options-apk" type="button" style="display:none">DOWNLOAD NEW APP</button>
 <button class="primary" id="options-back" type="button">RETURN TO START SCREEN</button>
 </div>
 </div></div>
@@ -10845,13 +10846,11 @@ main > .hint{display:none}
 }
 </style>
 <script>
-/* DOWNLOAD NEW APP: an Options button, plus a question after What's New when the app file has changed. */
+/* NEW APP: a question after What's New when the app file has changed. */
 (() => {
-  const button = document.getElementById('options-apk');
-  if (!button || !location.protocol.startsWith('http') || !/Android/i.test(navigator.userAgent)) return;
+  if (!location.protocol.startsWith('http') || !/Android/i.test(navigator.userAgent)) return;
   const file = new URL('JaysInvaders.apk', location.href).href;
   const KEY = 'jaysApkSeen';
-  fetch(file, { method: 'HEAD', cache: 'no-store' }).then(res => { if (res.ok) button.style.display = ''; }).catch(() => {});
   function download() {
     const link = document.createElement('a');
     link.href = file + '?t=' + Date.now();
@@ -10860,7 +10859,7 @@ main > .hint{display:none}
     document.body.appendChild(link);
     link.click();
     link.remove();
-    // Remember this app file, however it was downloaded, so it is not offered again.
+    // Remember this app file so it is not offered again.
     fingerprint().then(code => { if (code) localStorage.setItem(KEY, code); }).catch(() => {});
   }
   // A short code taken from the end of the app file, which changes whenever the app is rebuilt.
@@ -10901,7 +10900,6 @@ main > .hint{display:none}
       if (!firstTime) ask();
     } catch {}                                                     // offline: try again after the next update
   };
-  button.addEventListener('click', e => { e.stopPropagation(); download(); });
 })();
 </script>
 </body></html>
