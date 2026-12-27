@@ -37,11 +37,10 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.60 B";
+window.UPDATE_VERSION = "0.8.56 B";
 // Where to look for updates. Empty means the address the game was loaded from.
-window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
+window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
-  ["0.8.60 B", "\nNew speech effects added\n\nMenus reordered in"],
   ["0.8.56 B", "New spoken lines for EMP, shields, airdrop and laser."],
   ["0.8.55 B", "The alien ship in the chase is faster and never stops moving."],
   ["0.8.54 B", "Developer menu upload now handles index.html, sw.js and the app file."],
@@ -10956,6 +10955,7 @@ main > .hint{display:none}
       };
       const next = version || nextVersion(window.UPDATE_VERSION);
       swap(/^window\.UPDATE_VERSION = "([^"]*)";/m, () => 'window.UPDATE_VERSION = ' + quoted(next) + ';');
+      if (window.jaysClearNotes) swap(/^window\.UPDATE_HISTORY = \[[\s\S]*?^\];/m, () => 'window.UPDATE_HISTORY = [\n];');
       swap(/^window\.UPDATE_HISTORY = \[/m, start => start + '\n  [' + quoted(next) + ', ' + quoted(notes || 'Small improvements.') + '],');
       const updates = get('jaysUpdateUrl'), scores = get('jaysScoreUrl');
       if (updates) swap(/^window\.JAYS_UPDATE_URL = .*;/m, () => 'window.JAYS_UPDATE_URL = ' + quoted(updates) + ';');
@@ -11177,6 +11177,9 @@ main > .hint{display:none}
     notesInput.setSelectionRange(1, 1);
     notesInput.placeholder = 'Enter update notes here…';
     const getNotesText = () => '\n' + notesInput.value.replace(/^\s*/, '').trimEnd();
+    window.jaysClearNotes = false;
+    toggle('CLEAR OLD UPDATE NOTES', () => window.jaysClearNotes, () => { window.jaysClearNotes = !window.jaysClearNotes; });
+    add('div', 'ON: players see only the note above. Needs a new version number.', 'font-size:12px;opacity:.8');
 
 
     section('GITHUB');
@@ -11277,7 +11280,8 @@ main > .hint{display:none}
         bump = await ask(fresh ? 'Change the version number to ' + version + '?' : 'Keep the same version number? (To change it, enter an unused one above and start again.)',
           fresh ? [['YES, CHANGE IT', true], ['NO, KEEP IT', false]] : [['KEEP IT', false]]);
       }
-      if (!await ask('Upload ' + files.map(f => f[0]).join(', ') + '?', [['UPLOAD', true], ['CANCEL', false]])) { guide.textContent = ''; return; }
+      if (window.jaysClearNotes && !bump) return ask('Old notes are only cleared with a new version number. Nothing was uploaded.', [['OK']]);
+      if (!await ask((window.jaysClearNotes ? 'Old update notes will be cleared. ' : '') + 'Upload ' + files.map(f => f[0]).join(', ') + '?', [['UPLOAD', true], ['CANCEL', false]])) { guide.textContent = ''; return; }
       guide.textContent = 'Uploading…';
       window.jaysLastUpload = null;
       try {
@@ -11469,6 +11473,15 @@ main > .hint{display:none}
     });
 
     const idle = setInterval(() => window.jaysResetIdle?.(), 500); // no intro demo behind the menu
+    // Menu order: move each heading together with everything under it.
+    const groups = new Map();
+    let group = null;
+    for (const el of [...panel.children]) {
+      if (el.tagName === 'H3') groups.set(el.textContent, group = []);
+      group?.push(el);
+    }
+    for (const name of ["VERSION AND WHAT'S NEW", 'GITHUB', 'UPDATES AND HI SCORES', 'EXPORT AND IMPORT', 'TEST MODES', 'TWEAKS'])
+      panel.append(...(groups.get(name) || []));
     const close = add('button', 'CLOSE', BUTTON + 'background:#7a0f1c;width:100%;margin-top:16px');
     close.type = 'button';
     close.onclick = () => { clearInterval(idle); box.remove(); window.jaysFadeInMusic?.(); };
