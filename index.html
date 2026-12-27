@@ -11640,7 +11640,7 @@ main > .hint{display:none}
   }
   // Asked once for each new app file. A first-time player has only just installed, so is not asked.
   window.jaysOfferApp = async firstTime => {
-    if (matchMedia('(display-mode: standalone)').matches) return;   // installed web app, not the APK
+    if (!/;\s*wv\b/i.test(navigator.userAgent || '')) return;        // only the APK, never a browser or web app
     try {
       const code = await fingerprint();
       if (!code || localStorage.getItem(KEY) === code) return;
