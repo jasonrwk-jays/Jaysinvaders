@@ -11704,6 +11704,20 @@ html.jays-handheld.jays-handheld-theme[data-jays-theme="blue"]{
   --hh-stripe-txt:rgba(238,245,255,.92);--hh-stripe-txt-shadow:0 .8px 1px rgba(0,0,0,.42);
 }
 </style>
+<style id="apk-safe-margins">
+/* The APK viewer reports no safe-area margins, so add them on folded phone screens. */
+@media (max-width:599px){html.jays-apk.jays-handheld main{padding-top:43px !important;padding-bottom:82px !important}}
+</style>
+<script>
+(() => {
+  if (!/;\s*wv\b/i.test(navigator.userAgent || '')) return;
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top,0px)';
+  document.body.appendChild(p);
+  if (!p.offsetHeight) document.documentElement.classList.add('jays-apk');
+  p.remove();
+})();
+</script>
 </body></html>
 <style>
 
