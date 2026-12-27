@@ -2,7 +2,7 @@
 <html lang="en" class="jays-transparent-borders">
 <head>
 <script>if (location.search === '?closed') {
-  document.documentElement.innerHTML = '<head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;background:#02050d;color:#d8faff;font:800 18px/1.5 system-ui,sans-serif;text-align:center"><div id="done-msg">Game installed. Open the app from your app drawer icons.</div><button id="done-ok" type="button" style="width:200px;height:52px;border-radius:12px;border:2px solid #5ceaff;background:#087f9b;color:#fff;font:900 18px system-ui,sans-serif">OK</button><button id="done-play" type="button" style="width:200px;height:52px;border-radius:12px;border:2px solid #5ceaff;background:transparent;color:#5ceaff;font:900 18px system-ui,sans-serif">PLAY HERE</button></body>';
+  document.documentElement.innerHTML = '<head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;background:#02050d;color:#d8faff;font:800 18px/1.5 system-ui,sans-serif;text-align:center"><div id="done-msg">Okay! Run the game from the installed icon.</div><button id="done-ok" type="button" style="width:200px;height:52px;border-radius:12px;border:2px solid #5ceaff;background:#087f9b;color:#fff;font:900 18px system-ui,sans-serif">OK</button></body>';
   // OK tries to close the tab. If it stays open, show the reminder on every press.
   let okTimer;
   document.getElementById('done-ok').onclick = function () {
@@ -11,24 +11,9 @@
     window.close();
     clearTimeout(okTimer);
     okTimer = setTimeout(() => {
-      msg.textContent = 'Please close the app and play from the installed icon. Or select PLAY HERE below (not recommended).';
+      msg.textContent = 'Now close your browser and tap the installed icon.';
       msg.style.visibility = 'visible';
     }, 250);
-  };
-  // PLAY HERE: go full screen, then load the game in a frame so full screen is not lost.
-  document.getElementById('done-play').onclick = function () {
-    const el = document.documentElement;
-    const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    const leave = () => { location.href = location.pathname; };
-    if (!req) return leave();
-    Promise.resolve(req.call(el)).then(() => {
-      const game = document.createElement('iframe');
-      game.src = location.pathname;
-      game.allow = 'fullscreen; autoplay';
-      game.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:#02050d';
-      game.onload = () => game.contentWindow.focus();
-      document.body.appendChild(game);
-    }).catch(leave);
   };
   window.stop();
 }</script>
@@ -10641,17 +10626,28 @@ main > .hint{display:none}
     try {
       const inWebView = /;\s*wv\b/i.test(navigator.userAgent || '');
       const req = root.requestFullscreen || root.webkitRequestFullscreen;
-      if (!req || !canFs || isFs() || inWebView) return;
+      // An app already opened full screen must not ask again, or the browser shows its exit message.
+      if (!req || !canFs || isFs() || inWebView || matchMedia('(display-mode: fullscreen)').matches) return;
       const p = req.call(root, { navigationUI: 'hide' });
       if (p && p.catch) p.catch(() => {});
     } catch (e) {}
   };
   window.jaysEnsureFullscreen = ensureFs;
+  // Browsers only allow full screen from a tap or key, so use the first one. The callout shows only if that fails.
+  let autoFsTried = false;
+  const autoFs = e => {
+    // Leave the full screen and install buttons to do their own job (Escape does not count as a gesture).
+    if (e.key === 'Escape' || e.target.closest?.('#pwa-tools, #install-offer')) return;
+    ['pointerup', 'keydown'].forEach(t => window.removeEventListener(t, autoFs, true));
+    if (!standalone()) ensureFs();
+    setTimeout(() => { autoFsTried = true; refresh(); }, 800);
+  };
+  ['pointerup', 'keydown'].forEach(t => window.addEventListener(t, autoFs, true));
     const refresh = () => {
       // Hide the fullscreen button on iPhone (unsupported) and when already installed/fullscreen app.
       fsBtn.style.display = (canFs && !standalone()) ? 'block' : 'none';
       fsBtn.innerHTML = isFs() ? '&#x2715;' : '&#x26F6;';
-      tools.classList.toggle('show-fullscreen-callout', fsBtn.style.display !== 'none' && !isFs());
+      tools.classList.toggle('show-fullscreen-callout', autoFsTried && fsBtn.style.display !== 'none' && !isFs());
       positionFsCallout();
       if (standalone()) installBtn.style.display = 'none';
     };
@@ -10695,19 +10691,9 @@ main > .hint{display:none}
     box.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:#02050df2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;color:#d8faff;font:800 16px/1.5 system-ui,sans-serif';
     const css = 'width:240px;height:52px;border-radius:12px;border:2px solid #5ceaff;font:900 17px system-ui,sans-serif;letter-spacing:.08em;cursor:pointer;';
     box.innerHTML = '<div style="font-size:22px">JAYS INVADERS ADVANCED</div><div>Install the game to play it from your home screen.</div>'
-      + '<button type="button" style="' + css + 'background:#087f9b;color:#fff">INSTALL GAME</button>'
-      + '<button type="button" style="' + css + 'background:#071225;color:#9df5ff">NOT NOW</button>';
-    const [, message, yes, no] = box.children;
+      + '<button type="button" style="' + css + 'background:#087f9b;color:#fff">INSTALL GAME</button>';
+    const [, message, yes] = box.children;
     ['pointerdown', 'touchstart', 'click'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
-    no.addEventListener('click', () => {
-      // The tap counts as a user gesture, so the browser allows full screen here.
-      try {
-        const req = root.requestFullscreen || root.webkitRequestFullscreen;
-        const p = req && !isFs() && req.call(root, { navigationUI: 'hide' });
-        if (p && p.catch) p.catch(() => {});
-      } catch (e) {}
-      box.remove();
-    });
     yes.addEventListener('click', async () => {
       if (!deferred) { box.remove(); return; }
       deferred.prompt();
@@ -10716,9 +10702,8 @@ main > .hint{display:none}
       deferred = null;
       installBtn.style.display = 'none';
       if (choice?.outcome !== 'accepted') { box.remove(); return; }
-      message.textContent = 'Installing. When your phone says it is done, close this tab and open the game from your home screen.';
+      message.textContent = 'Installing. When your phone says it is done, close your browser and run the game from the installed icon.';
       yes.remove();
-      no.remove();
     });
     document.body.appendChild(box);
   }
