@@ -11244,7 +11244,7 @@ main > .hint{display:none}
       const dir = dirInput.value.trim().replace(/^\/+|\/+$/g, '');
       if (!repo || !token) return ask('Enter your repository and token above first.', [['OK']]);
       const files = [];
-      for (const [q, name, accept] of [['1. New game file?', 'index.html', '.html'], ['2. Did you get a new sw.js as well?', 'sw.js', '.js'], ['3. New APK as well?', 'JaysInvaders.apk', '.apk']]) {
+      for (const [q, name, accept] of [['1. New game file?', 'index.html', '.html'], ['2. Did you get a new sw.js as well?', 'sw.js', '.js']]) {
         const got = await pickFile(q, name, accept);
         if (got) files.push(got);
       }
@@ -11272,9 +11272,20 @@ main > .hint{display:none}
           link.download = 'index.html';
           link.click();
         }]);
-        choices.push(['REPLACE ANOTHER FILE', 'again'], ['FINISHED', 'end']);
+        const more = [['UPLOAD NEW APK (built from this update)', 'apk'], ['REPLACE ANOTHER FILE', 'again'], ['FINISHED', 'end']];
+        choices.push(...more);
         let next = await ask(done, choices);
-        if (next === 'saved') next = await ask('Saved to Downloads. Use this newest copy next time (it may be named "index (1).html").', [['REPLACE ANOTHER FILE', 'again'], ['FINISHED', 'end']]);
+        if (next === 'saved') next = await ask('Saved to Downloads. Use this newest copy next time (it may be named "index (1).html").', more);
+        while (next === 'apk') {
+          let note = 'No APK uploaded.';
+          const apk = await pickFile('Build your APK first if you need one, then choose it here.', 'JaysInvaders.apk', '.apk');
+          if (apk) {
+            guide.textContent = 'Uploading APK…';
+            try { await uploadBuild([apk], false, version, '', repo, dir, token); note = '✓ APK uploaded.'; }
+            catch (e) { note = 'APK upload failed. ' + e.message; }
+          }
+          next = await ask(note, more);
+        }
         if (next === 'again') return publish();
         guide.textContent = 'All done.';
       } catch (e) { await ask('Upload failed. ' + e.message, [['OK']]); }
