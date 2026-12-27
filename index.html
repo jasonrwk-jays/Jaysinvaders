@@ -37,10 +37,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.56 B";
+window.UPDATE_VERSION = "0.8.60 B";
 // Where to look for updates. Empty means the address the game was loaded from.
-window.JAYS_UPDATE_URL = "";
+window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
 window.UPDATE_HISTORY = [
+  ["0.8.60 B", "\nNew speech effects added\n\nMenus reordered in"],
   ["0.8.56 B", "New spoken lines for EMP, shields, airdrop and laser."],
   ["0.8.55 B", "The alien ship in the chase is faster and never stops moving."],
   ["0.8.54 B", "Developer menu upload now handles index.html, sw.js and the app file."],
@@ -10998,6 +10999,7 @@ main > .hint{display:none}
         if (bump) ({ text, next: released } = await buildGame(version, notes, blob));
         else released = (text.match(/^window\.UPDATE_VERSION = "([^"]*)";/m) || [])[1] || '';
         entries.push(entry(name, { content: text }));
+        window.jaysLastUpload = text;
         if (released) entries.push(entry('version.json', { content: JSON.stringify({ version: released }) + '\n' }));
       } else {
         const content = await new Promise((done, fail) => {
@@ -11176,15 +11178,6 @@ main > .hint{display:none}
     notesInput.placeholder = 'Enter update notes here…';
     const getNotesText = () => '\n' + notesInput.value.replace(/^\s*/, '').trimEnd();
 
-    const dl = add('button', 'DOWNLOAD A COPY', BUTTON + 'background:#d61f33;width:100%;margin-top:10px');
-    dl.type = 'button';
-    dl.onclick = () => {
-      const version = verInput.value.trim();
-      if (!/^[\w. -]+$/.test(version)) { notify('CHECK VERSION NUMBER'); return; }
-      if (window.UPDATE_HISTORY.some(h => h[0] === version)) { notify('VERSION ALREADY USED'); return; }
-      downloadBuild(version, getNotesText());
-    };
-    add('div', 'Saves a copy to this device. Nothing is published.', 'font-size:12px;opacity:.8;margin-top:4px');
 
     section('GITHUB');
     // Second copy of the upload details in IndexedDB, used to refill the boxes if they come up blank.
@@ -11209,7 +11202,7 @@ main > .hint{display:none}
       input.value = get(key) || '';
       input.addEventListener('input', () => {
         backup('readwrite', store => store.put(input.value.trim(), key));
-        try { localStorage.setItem(key, input.value.trim()); } catch { status.textContent = 'This device could not save that.'; }
+        try { localStorage.setItem(key, input.value.trim()); } catch { notify('COULD NOT SAVE'); }
       });
       if (input.value) backup('readwrite', store => store.put(input.value, key));
       else backup('readonly', store => store.get(key)).then(saved => {
@@ -11241,69 +11234,72 @@ main > .hint{display:none}
       saveNote.textContent = ok ? '✓ GitHub info saved on this device.' : 'This device could not save that.';
       saveInfo.disabled = false;
     };
-    const flag = (key, fallback) => (get(key) ?? fallback) === 'on';
     const keep = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
-    toggle('CHANGE VERSION NUMBER', () => flag('upl-bump', 'on'), () => localStorage.setItem('upl-bump', flag('upl-bump', 'on') ? 'off' : 'on'));
-    const lastNote = add('div', '', 'font-size:12px;opacity:.8;margin-bottom:8px');
-    const showLast = () => { lastNote.textContent = 'Last version entered: ' + (get('upl-lastver') || 'none yet'); };
-    showLast();
-    const slots = [['index.html', '.html'], ['sw.js', '.js'], ['JaysInvaders.apk', '.apk']].map(([name, accept]) => {
-      const row = add('div', '', 'display:flex;align-items:center;gap:8px;margin:8px 0');
-      const tick = add('input', '', 'width:24px;height:24px;flex:none;accent-color:#d61f33', row);
-      tick.type = 'checkbox';
-      tick.checked = flag('upl-tick-' + name, 'off');
-      tick.setAttribute('aria-label', 'Upload ' + name);
-      tick.onchange = () => keep('upl-tick-' + name, tick.checked ? 'on' : 'off');
-      add('span', name, 'font-weight:bold;flex:1;min-width:0;overflow-wrap:anywhere', row);
-      const pick = add('button', 'CHOOSE', BUTTON + 'min-width:96px;background:#7a0f1c', row);
-      pick.type = 'button';
-      const input = add('input', '', 'display:none', row);
+    const send = add('button', 'PUBLISH UPDATE', BUTTON + 'width:100%;background:#d61f33;margin-top:10px');
+    send.type = 'button';
+    const guide = add('div', '', 'margin-top:8px;overflow-wrap:anywhere');
+    const ask = (text, choices) => new Promise(done => {
+      guide.textContent = '';
+      add('div', text, 'font-weight:bold;margin-bottom:6px', guide);
+      for (const [label, value, run] of choices) {
+        const b = add('button', label, BUTTON + 'width:100%;margin-top:6px;background:#7a0f1c', guide);
+        b.type = 'button';
+        b.onclick = () => { run?.(); done(value); };
+      }
+      guide.scrollIntoView({ block: 'nearest' });
+    });
+    const pickFile = (question, name, accept) => new Promise(done => {
+      const input = document.createElement('input');
       input.type = 'file';
       input.accept = accept;
-      const slot = { name, tick, blob: null };
-      const loaded = blob => { slot.blob = blob; pick.textContent = '✓ LOADED'; pick.style.background = '#176b35'; };
-      pick.onclick = () => { input.value = ''; input.click(); };
       input.onchange = async () => {
         const file = input.files[0];
         if (!file) return;
-        try {
-          const blob = new Blob([await file.arrayBuffer()]);
-          loaded(blob);
-          tick.checked = true;
-          tick.onchange();
-          if (await backup('readwrite', store => store.put(blob, 'file-' + name)) === null) status.textContent = name + ' is loaded, but this device could not remember it.';
-        } catch { status.textContent = 'Could not read ' + name + '.'; }
+        try { done([name, new Blob([await file.arrayBuffer()])]); }
+        catch { notify('COULD NOT READ FILE'); }
       };
-      backup('readonly', store => store.get('file-' + name)).then(saved => { if (saved && !slot.blob) loaded(saved); });
-      return slot;
+      ask(question, [['CHOOSE ' + name, 0, () => { input.value = ''; input.click(); }], ['SKIP', 1]]).then(v => { if (v) done(null); });
     });
-    add('div', 'Files are remembered as they were when chosen. After editing one, choose it again.', 'font-size:12px;opacity:.8');
-    const send = add('button', 'UPLOAD TICKED FILES', BUTTON + 'width:100%;background:#d61f33;margin-top:10px');
-    send.type = 'button';
-    const status = add('div', '', 'font-size:12px;margin-top:6px;overflow-wrap:anywhere');
-    send.onclick = async () => {
-      status.style.color = '';
-      const chosen = slots.filter(s => s.tick.checked);
-      const version = verInput.value.trim(), repo = repoInput.value.trim(), token = tokenInput.value.trim();
+    const publish = async () => {
+      const repo = repoInput.value.trim(), token = tokenInput.value.trim();
       const dir = dirInput.value.trim().replace(/^\/+|\/+$/g, '');
-      const bump = flag('upl-bump', 'on') && chosen.some(s => s.name === 'index.html');
-      if (!chosen.length) { status.textContent = 'Tick at least one file.'; return; }
-      const missing = chosen.find(s => !s.blob);
-      if (missing) { status.textContent = 'Choose ' + missing.name + ' first.'; return; }
-      if (bump && !/^[\w. -]+$/.test(version)) { status.textContent = 'Check the version number.'; return; }
-      if (bump && window.UPDATE_HISTORY.some(h => h[0] === version)) { status.textContent = 'That version number is already used.'; return; }
-      if (!repo || !token) { status.textContent = 'Enter your repository and token.'; return; }
-      if (bump) { keep('upl-lastver', version); showLast(); }
-      send.disabled = true;
-      status.textContent = 'Uploading…';
+      if (!repo || !token) return ask('Enter your repository and token above first.', [['OK']]);
+      const files = [];
+      for (const [q, name, accept] of [['1. New game file?', 'index.html', '.html'], ['2. Did you get a new sw.js as well?', 'sw.js', '.js'], ['3. New APK as well?', 'JaysInvaders.apk', '.apk']]) {
+        const got = await pickFile(q, name, accept);
+        if (got) files.push(got);
+      }
+      if (!files.length) return ask('Nothing chosen, so nothing was uploaded.', [['OK']]);
+      const version = verInput.value.trim();
+      let bump = false;
+      if (files.some(f => f[0] === 'index.html')) {
+        const fresh = /^[\w. -]+$/.test(version) && !window.UPDATE_HISTORY.some(h => h[0] === version);
+        bump = await ask(fresh ? 'Change the version number to ' + version + '?' : 'Keep the same version number? (To change it, enter an unused one above and start again.)',
+          fresh ? [['YES, CHANGE IT', true], ['NO, KEEP IT', false]] : [['KEEP IT', false]]);
+      }
+      if (!await ask('Upload ' + files.map(f => f[0]).join(', ') + '?', [['UPLOAD', true], ['CANCEL', false]])) { guide.textContent = ''; return; }
+      guide.textContent = 'Uploading…';
+      window.jaysLastUpload = null;
       try {
-        const released = await uploadBuild(chosen.map(s => [s.name, s.blob]), bump, version, getNotesText(), repo, dir, token);
+        const released = await uploadBuild(files, bump, version, getNotesText(), repo, dir, token);
         keep('upl-repo', repo); keep('upl-dir', dir); keep('upl-token', token);
-        status.textContent = '✓ UPLOADED ' + chosen.map(s => s.name).join(', ') + (released ? ' (V' + released + ')' : '') + '. GitHub can take a minute or two to show it.';
-        status.style.color = '#3dff6e';
-      } catch (e) { status.textContent = 'Upload failed. ' + e.message; }
-      send.disabled = false;
+        const done = '✓ Uploaded' + (released ? ' V' + released : '') + '. GitHub can take a minute or two.';
+        const choices = [];
+        const text = window.jaysLastUpload;
+        if (text) choices.push(['SAVE NEW index.html TO PHONE', 'saved', () => {
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(new Blob([text], { type: 'text/html' }));
+          link.download = 'index.html';
+          link.click();
+        }]);
+        choices.push(['REPLACE ANOTHER FILE', 'again'], ['FINISHED', 'end']);
+        let next = await ask(done, choices);
+        if (next === 'saved') next = await ask('Saved to Downloads. Use this newest copy next time (it may be named "index (1).html").', [['REPLACE ANOTHER FILE', 'again'], ['FINISHED', 'end']]);
+        if (next === 'again') return publish();
+        guide.textContent = 'All done.';
+      } catch (e) { await ask('Upload failed. ' + e.message, [['OK']]); }
     };
+    send.onclick = async () => { send.disabled = true; await publish(); send.disabled = false; };
 
     // TIME opens the seconds for one event under its row.
     const TIMES = {
