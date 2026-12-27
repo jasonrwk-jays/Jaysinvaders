@@ -37,11 +37,35 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.60 B";
+window.UPDATE_VERSION = "0.8.56 B";
 // Where to look for updates. Empty means the address the game was loaded from.
-window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
+window.JAYS_UPDATE_URL = "";
 window.UPDATE_HISTORY = [
-  ["0.8.60 B", "\n[ New Updates ]\n\nGraphical fixes\n\nTiming issues\n\nSpeech effects added\n\nMenus reworked\n\nHANDHELD mode added\n\nMany more!"],
+  ["0.8.56 B", "New spoken lines for EMP, shields, airdrop and laser."],
+  ["0.8.55 B", "The alien ship in the chase is faster and never stops moving."],
+  ["0.8.54 B", "Developer menu upload now handles index.html, sw.js and the app file."],
+  ["0.8.53 B", "Removed the app download button from Options."],
+  ["0.8.52 B", "Small improvements."],
+  ["0.8.51 B", "No longer offers an app you have already downloaded."],
+  ["0.8.50 B", "Small improvements."],
+  ["0.8.49 B", "The game now tells you when there is a new app to download."],
+  ["0.8.48 B", "Small improvements."],
+  ["0.8.47 B", "Options can now offer a new app download."],
+  ["0.8.46 B", "Small improvements."],
+  ["0.8.45 B", "Livelier alien chase. Developer menu export and import."],
+  ["0.8.44 B", "Small improvements."],
+  ["0.8.43 B", "Small improvements."],
+  ["0.8.42 B", "Small improvements."],
+  ["0.8.40 B", "OK after installing now reminds you to play from the installed icon."],
+  ["0.8.39 B", "Not Now on the install screen goes full screen."],
+  ["0.8.38 B", "Developer menu can upload a chosen file."],
+  ["0.8.37 B", "Small improvements."],
+  ["0.8.36 B", "Keeps a backup of the upload details."],
+  ["0.8.35 B", "Small improvements."],
+  ["0.8.34 B", "Upload details are saved as you type."],
+  ["0.8.33 B", "Developer menu can upload a release to GitHub."],
+  ["0.8.32 B", "Uses less data when checking for updates. Online scores stay visible with hiscore updates off."],
+  ["0.8.31 B", "Developer test modes use a RUN button instead of ON/OFF."],
 ];
 /* ============================================ */
 /* Glow switch (developer menu > Tweaks): when off, every canvas shadowBlur is forced to 0. */
@@ -10345,7 +10369,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
         b.setAttribute('aria-label', 'screen ' + (labels[m] || 'NORMAL') + (locked ? ' (locked in default mono)' : ''));
       } else if (opt === 'theme') {
         const t = window.jaysOptions.theme || 'blue';
-        const labels = { blue: 'BLUE', red: 'RED', smoke: 'SMOKE', white: 'WHITE', oled: 'BLACK', darkgreen: 'DARK GREEN', purple: 'PURPLE', yellow: 'YELLOW', orange: 'ORANGE', pink: 'PINK', silver: 'SILVER', oldbrown: 'OLD BROWN', reactive: 'REACTIVE' };
+        const labels = { blue: 'BLUE', red: 'RED', smoke: 'SMOKE', white: 'WHITE', oled: 'BLACK', darkgreen: 'GREEN', purple: 'PURPLE', yellow: 'YELLOW', orange: 'ORANGE', pink: 'PINK', silver: 'SILVER', oldbrown: 'OLD BROWN', reactive: 'REACTIVE' };
         b.textContent = labels[t] || 'BLUE';
         b.classList.toggle('rx-phase', t === 'reactive');
         b.classList.toggle('th-oled', t === 'oled');
@@ -11517,6 +11541,19 @@ main > .hint{display:none}
     }
     return false;
   };
+  const askSwitch = latest => new Promise(done => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#02050df2;color:#d8f6ff;font:900 18px/1.5 system-ui,sans-serif';
+    box.textContent = 'V' + latest + ' is on GitHub. This file is V' + window.UPDATE_VERSION + '.';
+    [['STAY ON THIS FILE', false], ['SWITCH TO GITHUB', true]].forEach(([label, yes]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.onclick = () => { box.remove(); done(yes); };
+      box.appendChild(b);
+    });
+    document.body.appendChild(box);
+  });
   async function check() {
     if (isOff() || busy || document.hidden || !['ready', undefined].includes(window.jaysMode)) return;   // never during a game
     busy = true;
@@ -11524,8 +11561,10 @@ main > .hint{display:none}
       const custom = get('jaysUpdateUrl') || window.JAYS_UPDATE_URL || HOME;
       const latest = await latestVersion(custom || 'index.html');
       if (latest && isNewer(latest, window.UPDATE_VERSION) && sessionStorage.getItem('jaysReloaded') !== latest) {
+        // A file copy asks first, so an edited file can be tried before it is uploaded.
+        const go = online || await askSwitch(latest);
         sessionStorage.setItem('jaysReloaded', latest);       // one try per version, so it cannot loop
-        location.replace((custom || location.pathname) + '?v=' + encodeURIComponent(latest));
+        if (go) location.replace((custom || location.pathname) + '?v=' + encodeURIComponent(latest));
       }
     } catch (e) {}                                              // offline: carry on with this copy
     busy = false;
