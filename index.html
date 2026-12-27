@@ -11260,9 +11260,11 @@ main > .hint{display:none}
       if (!await ask((window.jaysClearNotes ? 'Old update notes will be cleared. ' : '') + 'Upload ' + files.map(f => f[0]).join(', ') + '?', [['UPLOAD', true], ['CANCEL', false]])) { guide.textContent = ''; return; }
       guide.textContent = 'Uploading…';
       window.jaysLastUpload = null;
+      send.disabled = true;
       try {
         const released = await uploadBuild(files, bump, version, getNotesText(), repo, dir, token);
         keep('upl-repo', repo); keep('upl-dir', dir); keep('upl-token', token);
+        send.disabled = false;
         const done = '✓ Uploaded' + (released ? ' V' + released : '') + '. GitHub can take a minute or two.';
         const choices = [];
         const text = window.jaysLastUpload;
@@ -11281,16 +11283,19 @@ main > .hint{display:none}
           const apk = await pickFile('Build your APK first if you need one, then choose it here.', 'JaysInvaders.apk', '.apk');
           if (apk) {
             guide.textContent = 'Uploading APK…';
+            send.disabled = true;
             try { await uploadBuild([apk], false, version, '', repo, dir, token); note = '✓ APK uploaded.'; }
             catch (e) { note = 'APK upload failed. ' + e.message; }
+            send.disabled = false;
           }
           next = await ask(note, more);
         }
         if (next === 'again') return publish();
         guide.textContent = 'All done.';
-      } catch (e) { await ask('Upload failed. ' + e.message, [['OK']]); }
+      } catch (e) { send.disabled = false; await ask('Upload failed. ' + e.message, [['OK']]); }
     };
-    send.onclick = async () => { send.disabled = true; await publish(); send.disabled = false; };
+    // Stays tappable while waiting on a choice: backing out of the file picker sends no event, so tapping again starts over.
+    send.onclick = () => publish();
 
     // TIME opens the seconds for one event under its row.
     const TIMES = {
