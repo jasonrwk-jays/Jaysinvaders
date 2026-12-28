@@ -11920,7 +11920,7 @@ navigator.getBattery?.().then(battery => {
     chip.textContent = (battery.charging ? '\u26A1 ' : '\uD83D\uDD0B ') + level + '%' + (battery.charging ? ' CHARGING' : '');
     chip.style.color = battery.charging ? '#6dff8a' : level <= 20 ? '#ff5c6e' : '#9df5ff';
     const root = document.documentElement;
-    // Below 15% (not charging), one red LED flashes; below 5%, all four flash red.
+    // Above 5% and below 15% (not charging), one red LED flashes; at or below 5%, all four flash red.
     // While charging: LEDs fill left-to-right in a repeating row (1 -> 2 -> 3 -> 4).
     if (battery.charging) {
       root.dataset.jaysBattery = 'charging';
@@ -11936,7 +11936,7 @@ navigator.getBattery?.().then(battery => {
       return;
     }
     stopChargeAnim();
-    const critical = percent < 5;
+    const critical = percent <= 5;
     if (critical) {
       paintLeds(4, ['#ff2a2a', '#ff2a2a', '#ff2a2a', '#ff2a2a']);
       root.dataset.jaysBattery = 'critical';
@@ -12489,6 +12489,19 @@ html.jays-handheld[data-jays-indicator="off"] main>div[style*="relative"]::after
 html.jays-handheld[data-jays-indicator="off"] #jays-batt-meter{
   display:none !important;
 }
+/* In single-LED mode, keep the chosen hue normally; only low-battery warnings turn it red. */
+html.jays-handheld[data-jays-indicator="led"][data-jays-battery="low"] main>div[style*="relative"]::before,
+html.jays-handheld[data-jays-indicator="led"][data-jays-battery="critical"] main>div[style*="relative"]::before{
+  --led-core:#ff7a66 !important;--led-hot:#ff5a48 !important;--led-body:#e50b0b !important;--led-deep:#6d0205 !important;--led-rgb:255,30,24 !important;
+}
+html.jays-handheld[data-jays-indicator="led"][data-jays-battery="low"] main>div[style*="relative"]::before{animation:jays-single-led-warning .7s steps(1,end) infinite !important}
+html.jays-handheld[data-jays-indicator="led"][data-jays-battery="critical"] main>div[style*="relative"]::before{animation:jays-single-led-critical .3s steps(1,end) infinite !important}
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-battery="low"][data-jays-led-colour="green"] main>div[style*="relative"]::before,
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-battery="critical"][data-jays-led-colour="green"] main>div[style*="relative"]::before{filter:hue-rotate(222deg) !important}
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-battery="low"][data-jays-led-colour="blue"] main>div[style*="relative"]::before,
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-battery="critical"][data-jays-led-colour="blue"] main>div[style*="relative"]::before{filter:hue-rotate(152deg) !important}
+@keyframes jays-single-led-warning{0%,49%{opacity:1}50%,100%{opacity:.22}}
+@keyframes jays-single-led-critical{0%,49%{opacity:1}50%,100%{opacity:.22}}
 </style>
 <style id="handheld-striped-power-led" data-no-theme>
 /* Power LED as one slanted lens, matching the striped battery LEDs. */
