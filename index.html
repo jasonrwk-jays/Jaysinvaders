@@ -22,11 +22,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.70 B";
+window.UPDATE_VERSION = "0.8.61 B";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
 window.UPDATE_HISTORY = [
-  ["0.8.70 B", "\n[ Many fixes and additions ]\n\nMenus reworked\n\nSpeed and animations improved\n\nNew speech effects added\n\nGame changes\n\nNew HANDHELD mode.\n\nOn screen battery indicator.\n\nOther fixes."],
+  ["0.8.61 B", "\nBattery led and power meter added to handheld mode."],
 ];
 /* ============================================ */
 /* Glow switch (developer menu > Tweaks): when off, every canvas shadowBlur is forced to 0. */
@@ -11957,11 +11957,21 @@ navigator.getBattery?.().then(battery => {
     const root = document.documentElement;
     // Above 5% and below 15% (not charging), one red LED flashes; at or below 5%, all four flash red.
     // While charging: LEDs fill left-to-right in a repeating row (1 -> 2 -> 3 -> 4).
+    if (battery.charging && (level >= 100 || battery.chargingTime === 0)) {
+      stopChargeAnim();
+      paintLeds(4, ['#19e456', '#19e456', '#19e456', '#19e456']);
+      setBatteryState(root, 'on');
+      return;
+    }
     if (battery.charging) {
       setBatteryState(root, 'charging');
       if (!chargeAnimTimer) {
         chargeAnimStep = 0;
         const tick = () => {
+          if (battery.charging && (Math.round(battery.level * 100) >= 100 || battery.chargingTime === 0)) {
+            show();
+            return;
+          }
           chargeAnimStep = (chargeAnimStep % 4) + 1; // 1,2,3,4,1,...
           paintLeds(chargeAnimStep, BAND);
         };
