@@ -11901,6 +11901,13 @@ navigator.getBattery?.().then(battery => {
     root.style.setProperty('--jays-leds-round', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") no-repeat');
   };
   const paintLeds = (lit, colours) => { paintStriped(lit, colours); paintRound(lit, colours); };
+  const paintFirstFlashOverlay = () => {
+    const root = document.documentElement;
+    paintLeds(1, BAND);
+    root.style.setProperty('--jays-leds-first-flash-striped', root.style.getPropertyValue('--jays-leds-striped'));
+    root.style.setProperty('--jays-leds-first-flash-round', root.style.getPropertyValue('--jays-leds-round'));
+    paintLeds(0, BAND);
+  };
   const stopChargeAnim = () => {
     if (chargeAnimTimer) {
       clearInterval(chargeAnimTimer);
@@ -11936,7 +11943,7 @@ navigator.getBattery?.().then(battery => {
       return;
     }
     if (percent < 15) {
-      paintLeds(1, BAND);
+      paintFirstFlashOverlay();
       root.dataset.jaysBattery = 'low';
       return;
     }
@@ -11956,9 +11963,13 @@ html.jays-handheld #jays-battery{display:none}
 html.jays-handheld[data-jays-battery] main>div[style*="relative"]::before{left:18px;transform:none}
 html.jays-handheld[data-jays-battery] main>div[style*="relative"]::after{left:38px;transform:none}
 html.jays-handheld #jays-batt-meter{position:absolute;left:50%;right:auto;top:-26px;height:16px;display:flex;flex-direction:row;align-items:center;gap:6px;pointer-events:none;z-index:2;transform:translateX(-50%);font:900 9px/1 system-ui,sans-serif;letter-spacing:.2em;color:hsl(235 45% 26%);text-shadow:0 1px 0 rgba(255,255,255,.5),0 -1px 0 rgba(0,0,0,.32)}
-#jays-batt-meter i{flex:0 0 auto;width:76px;height:22px;background:var(--jays-leds-striped)}
+#jays-batt-meter i{position:relative;flex:0 0 auto;width:76px;height:22px;background:var(--jays-leds-striped)}
 html[data-jays-led-style="old"] #jays-batt-meter i{background:var(--jays-leds-round)}
-html.jays-handheld[data-jays-battery="low"] #jays-batt-meter i,html.jays-handheld[data-jays-battery="critical"] #jays-batt-meter i{animation:jays-batt-critical .55s steps(1,end) infinite}
+#jays-batt-meter i::after{content:"";position:absolute;left:0;top:0;width:21px;height:22px;background:var(--jays-leds-first-flash-striped);opacity:0;clip-path:inset(0);pointer-events:none}
+html[data-jays-led-style="old"] #jays-batt-meter i::after{background:var(--jays-leds-first-flash-round)}
+html.jays-handheld[data-jays-battery="low"] #jays-batt-meter i::after{animation:jays-batt-first-led .55s steps(1,end) infinite}
+html.jays-handheld[data-jays-battery="critical"] #jays-batt-meter i{animation:jays-batt-critical .55s steps(1,end) infinite}
+@keyframes jays-batt-first-led{0%,49%{opacity:1;filter:brightness(1.35) drop-shadow(0 0 4px #ff2a2a)}50%,100%{opacity:0;filter:brightness(1)}}
 @keyframes jays-batt-critical{0%,49%{opacity:1;filter:brightness(1.35) drop-shadow(0 0 4px #ff2a2a)}50%,100%{opacity:.22;filter:brightness(.55)}}`;
   document.head.appendChild(style);
   const meter = document.createElement('div');
