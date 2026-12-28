@@ -13459,11 +13459,11 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
 </style>
 
 <style id="handheld-responsive-alignment" data-no-theme>
-/* Taller folded phones: absorb spare flex height above the existing control group, without resizing the playfield. */
+/* Taller handheld screens: absorb spare flex height above the existing control group, without resizing the playfield. */
 @media (max-width:599px){
   html.jays-handheld body::after{inset:1px !important}
 }
-@media (min-width:401px) and (max-width:599px) and (min-height:760px){
+@media (min-height:760px){
   html.jays-handheld main>div[style*="relative"]{
     margin-top:auto !important;
     margin-bottom:auto !important;
@@ -13479,13 +13479,13 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
   // Nudge the shared wrapper so the pause toolbar and touch controls move together.
   const controls = stage?.nextElementSibling;
   if (!main || !stage || !controls) return;
-  const tallFolded = matchMedia('(min-width:401px) and (max-width:599px) and (min-height:760px)');
+  const tallHandheld = matchMedia('(min-height:760px)');
   let raf = 0;
 
   const schedule = () => {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
-      if (!root.classList.contains('jays-handheld') || !tallFolded.matches) {
+      if (!root.classList.contains('jays-handheld') || !tallHandheld.matches) {
         controls.style.removeProperty('--hh-controls-nudge');
         return;
       }
