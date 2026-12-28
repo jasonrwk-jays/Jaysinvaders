@@ -13459,10 +13459,10 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
 </style>
 
 <style id="handheld-responsive-alignment" data-no-theme>
-/* Keep the handheld case flush to the viewport; adjust only the control group's spare-space position. */
+/* Keep the handheld case flush to the viewport and let the control group use spare height on any handheld. */
+html.jays-handheld main>div[style*="relative"]{top:var(--hh-controls-offset,0px) !important}
 @media (max-width:599px){
   html.jays-handheld body::after{inset:1px !important}
-  html.jays-handheld main>div[style*="relative"]{top:var(--hh-controls-offset,0px) !important}
 }
 </style>
 <script id="handheld-responsive-alignment">
@@ -13472,13 +13472,12 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
   const stage = main?.querySelector('.stage');
   const controls = stage?.nextElementSibling;
   if (!main || !stage || !controls) return;
-  const folded = matchMedia('(max-width:599px)');
   let raf = 0;
 
   const schedule = () => {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
-      if (!folded.matches || !root.classList.contains('jays-handheld')) {
+      if (!root.classList.contains('jays-handheld')) {
         controls.style.removeProperty('--hh-controls-offset');
         return;
       }
