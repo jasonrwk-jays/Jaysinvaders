@@ -13397,3 +13397,24 @@ html.jays-handheld main>div[style*="relative"]::before,
 html.jays-handheld main>div[style*="relative"]::after,
 html.jays-handheld #jays-batt-meter{translate:0 5px}
 </style>
+<style id="speaker-level-test">
+/* TEST: folded handheld grilles level with the battery meter under the screen. */
+@media (max-width:599px){html.jays-handheld .touch::before{top:var(--spk-test-top,-90px) !important}}
+</style>
+<script>
+(() => {
+  const touch = document.querySelector('.touch'), box = touch?.parentElement;
+  if (!box) return;
+  /* Meter centre is 13px above the box top; grilles are 22px tall. */
+  const place = () => {
+    const t = box.getBoundingClientRect().top - touch.getBoundingClientRect().top - 24;
+    touch.style.setProperty('--spk-test-top', Math.round(t) + 'px');
+  };
+  const later = () => requestAnimationFrame(() => requestAnimationFrame(place));
+  if (window.ResizeObserver) { const o = new ResizeObserver(later); [box, touch, document.querySelector('main')].forEach(e => o.observe(e)); }
+  new MutationObserver(later).observe(document.documentElement, { attributes: true });
+  addEventListener('resize', later);
+  setInterval(place, 1000);
+  later();
+})();
+</script>
