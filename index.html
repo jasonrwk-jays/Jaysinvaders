@@ -439,6 +439,17 @@ html.jays-handheld .overlay .pause-choices button{
 .hs-menu{margin-top:26px;font-weight:800;letter-spacing:.14em;color:#9df5ff;font-size:clamp(15px,2.6vw,20px)}
 .hs-menu b{color:#fff;margin-left:.6em}
 .hs-menu .hs-name,.hs-box .hs-name{color:#ffe14a}
+.hs-menu .hs-name-slot{position:relative;display:inline-block;vertical-align:baseline;margin-left:.6em}
+.hs-menu .hs-name-slot #hs-menu-name{display:inline-block;margin:0}
+.hs-menu .hs-name-slot #hs-menu-star{display:none;position:absolute;inset:0;left:-.24em;margin:0;text-align:center}
+.hs-menu.show-rank-star .hs-name-slot #hs-menu-name{visibility:hidden}
+.hs-menu.show-rank-star .hs-name-slot #hs-menu-star{display:inline-block}
+.hs-menu .hs-rank-star{display:none;font-size:1.12em;line-height:1;text-shadow:0 0 9px currentColor;transform-origin:50% 50%}
+.hs-menu .hs-rank-star.gold{color:#ffd700;-webkit-text-stroke:1px #fff;paint-order:stroke fill;text-shadow:0 0 10px #ffd700aa;animation:hsGoldStarSpin 3s linear infinite}
+.hs-menu .hs-rank-star.silver{color:#a6a6a6;text-shadow:0 0 10px #a6a6a699}
+.hs-menu .hs-rank-star.bronze{color:#e65a00;text-shadow:0 0 10px #e65a0099}
+.hs-menu .hs-rank-star.blue{color:#42bfff;text-shadow:0 0 10px #42bfff99}
+@media(prefers-reduced-motion:reduce){.hs-menu .hs-rank-star.gold{animation:none}}
 .hs-reset{margin-top:40px;padding:4px 10px;font-size:11px;letter-spacing:.08em;opacity:.8}
 .overlay #start{margin-top:8px}
 .toolbar button.confirm{background:#5a3a00;border-color:#ffbd55;color:#ffe699}
@@ -9650,6 +9661,40 @@ html.jays-transparent-borders select {
     d.by = cy + (Math.floor(n / side) + 0.5) / side - 0.5;
   });
   const stars = window.jaysStars = Array.from({length: 160}, () => [Math.random(), Math.random(), Math.random() * 1.6 + .4]);
+  const spawnMenuWarpStar = (near, w, h) => ({
+    a: Math.random() * Math.PI * 2,
+    d: near ? 15 + Math.random() * Math.hypot(w / 2, h / 2) : 15 + Math.random() * 90,
+    v: 0.8 + Math.random() * 0.9
+  });
+  window.jaysCreateMenuWarpField = (count = 130) => {
+    const w = innerWidth || 800, h = innerHeight || 600;
+    return { stars: Array.from({length: count}, () => spawnMenuWarpStar(true, w, h)), lastTime: null };
+  };
+  window.jaysDrawMenuWarpField = (ctx, w, h, now, field, strength = 1) => {
+    if (!field || !field.stars) return;
+    const time = Number.isFinite(now) ? now : performance.now();
+    const dt = field.lastTime === null ? 1 / 60 : Math.min(0.05, Math.max(0, (time - field.lastTime) / 1000));
+    field.lastTime = time;
+    const cx = w / 2, cy = h / 2, reach = Math.max(40, Math.hypot(w / 2, h / 2));
+    const nearScale = Math.max(100, Math.min(w, h) * 0.62);
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < field.stars.length; i++) {
+      let s = field.stars[i];
+      s.d *= Math.exp(s.v * 1.5 * dt);
+      if (s.d > reach) s = field.stars[i] = spawnMenuWarpStar(false, w, h);
+      const near = Math.min(1, s.d / nearScale), tail = s.d * (1 - 0.09 * s.v);
+      const cos = Math.cos(s.a), sin = Math.sin(s.a);
+      ctx.strokeStyle = `rgba(230,245,255,${(strength * (0.2 + 0.7 * near)).toFixed(3)})`;
+      ctx.lineWidth = 0.8 + near * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + cos * tail, cy + sin * tail);
+      ctx.lineTo(cx + cos * s.d, cy + sin * s.d);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
   const block = e => {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -9692,7 +9737,7 @@ html.jays-transparent-borders select {
     start ??= now;
     const t = (now - start) / 1000;
     if (!c.isConnected) return;
-    if (auto && now - (start ?? now) >= 12400) { endIntro(); return; }
+    if (auto && now - (start ?? now) >= 16000) { endIntro(); return; }
     const w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1;
     if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
     g.setTransform(r, 0, 0, r, 0, 0);
@@ -9700,12 +9745,6 @@ html.jays-transparent-borders select {
     g.shadowBlur = 0;
     g.fillStyle = '#050b20';
     g.fillRect(0, 0, w, h);
-    g.fillStyle = '#cfe8ff';
-    for (const [x, y, r] of stars) {
-      g.globalAlpha = r / 2;
-      g.fillRect(x * w, (y * h + now * r * .008) % h, r, r);
-    }
-    g.globalAlpha = 1;
     const cell = Math.min(w * 0.94 / 47, h / 26);
     // Every 4 seconds, switch between the words and the alien (1.2s to swarm across).
     const phase = Math.floor(t / 4), q = Math.min(1, (t % 4) / 1.2), ease = q * q * (3 - 2 * q);
@@ -9725,12 +9764,14 @@ html.jays-transparent-borders select {
       const u = (cell / 7) * (1 - m) + (big / side / 6.5) * m;
       g.fillStyle = m > 0.5 ? '#5ceaff' : d.line === 2 ? '#ff3b4f' : '#5ceaff';
       g.shadowColor = m > 0.5 ? '#00bde8' : d.line === 2 ? '#c4001a' : '#00bde8';
-      g.shadowBlur = 8;
-      g.fillRect(x - 2 * u, y - 2 * u, 4 * u, 4 * u);
-      g.fillRect(x - 3 * u, y - u, u, 3 * u);
-      g.fillRect(x + 2 * u, y - u, u, 3 * u);
-      g.fillRect(x - 2 * u, y - 3 * u, u, u);
-      g.fillRect(x + u, y - 3 * u, u, u);
+      g.shadowBlur = 6;
+      g.beginPath();
+      g.rect(x - 2 * u, y - 2 * u, 4 * u, 4 * u);
+      g.rect(x - 3 * u, y - u, u, 3 * u);
+      g.rect(x + 2 * u, y - u, u, 3 * u);
+      g.rect(x - 2 * u, y - 3 * u, u, u);
+      g.rect(x + u, y - 3 * u, u, u);
+      g.fill();
     }
     requestAnimationFrame(frame);
   }
@@ -10017,6 +10058,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
   if (!el || !box) return;
   const cv = el.querySelector('canvas'), g = cv.getContext('2d');
   const stars = window.jaysStars || Array.from({length: 140}, () => [Math.random(), Math.random(), Math.random() * 1.6 + .4]);
+  const warpField = window.jaysCreateMenuWarpField();
   let open = false, prevMode, raf, autoTimer = 0, autoMode = false, shownAt = 0;
   const AUTO_MS = 9400; // high-score table shown 3 seconds less
 
@@ -10029,11 +10071,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
   function draw(t) {
     if (!open) return;
     g.clearRect(0, 0, cv.width, cv.height);
-    g.fillStyle = '#cfe8ff';
-    for (const [x, y, r] of stars) {
-      g.globalAlpha = r / 2;
-      g.fillRect(x * cv.width, (y * cv.height + t * r * .008) % cv.height, r, r);
-    }
+    window.jaysDrawMenuWarpField(g, cv.width, cv.height, t, warpField, 0);
     window.jaysDrawMenuFlyby(g, cv.width, cv.height, t);
     if (autoMode && gapBottom > gapTop) window.jaysDrawBandHover(g, cv.width, gapTop, gapBottom, performance.now() - shownAt);
     raf = requestAnimationFrame(draw);
@@ -10162,7 +10200,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
 (() => {
   const el = document.getElementById('instr'), box = document.getElementById('instr-box');
   const cv = el.querySelector('canvas'), g = cv.getContext('2d');
-  const stars = Array.from({length: 140}, () => [Math.random(), Math.random(), Math.random() * 1.6 + .4]);
+  const warpField = window.jaysCreateMenuWarpField();
   let open = false, prevMode, raf;
   let scrollMax = 0, scrollK = 1, scrollPos = 0, scrollDir = 1, scrollWaitUntil = 0, scrollLast = 0;
   let scrollHeld = false, scrollDragging = false, scrollVel = 0, dragStartY = 0, dragStartPos = 0, lastMoveY = 0, lastMoveT = 0, suppressClick = false;
@@ -10274,11 +10312,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
   }
   function draw(t) {
     g.clearRect(0, 0, cv.width, cv.height);
-    g.fillStyle = '#cfe8ff';
-    for (const [x, y, r] of stars) {
-      g.globalAlpha = r / 2;
-      g.fillRect(x * cv.width, (y * cv.height + t * r * .008) % cv.height, r, r);
-    }
+    window.jaysDrawMenuWarpField(g, cv.width, cv.height, t, warpField, 0);
     window.jaysDrawMenuFlyby(g, cv.width, cv.height, t);
     autoScroll(t);
     raf = requestAnimationFrame(draw);
@@ -10308,16 +10342,12 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
 (() => {
   const el = document.getElementById('options');
   const cv = el.querySelector('canvas'), g = cv.getContext('2d');
-  const stars = window.jaysStars;
+  const warpField = window.jaysCreateMenuWarpField();
   let open = false, prevMode, raf;
   function draw(t) {
     if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; }
     g.clearRect(0, 0, cv.width, cv.height);
-    g.fillStyle = '#cfe8ff';
-    for (const [x, y, r] of stars) {
-      g.globalAlpha = r / 2;
-      g.fillRect(x * cv.width, (y * cv.height + t * r * .008) % cv.height, r, r);
-    }
+    window.jaysDrawMenuWarpField(g, cv.width, cv.height, t, warpField, 0);
     window.jaysDrawMenuFlyby(g, cv.width, cv.height, t);
     raf = requestAnimationFrame(draw);
   }
@@ -10558,16 +10588,13 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
   cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;background:#050b20;z-index:49;display:none;pointer-events:none';
   document.body.appendChild(cv);
   const stars = window.jaysStars;
+  const warpField = window.jaysCreateMenuWarpField();
   let on = false;
   function draw(t) {
     if (!on) return;
     if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; }
     g.clearRect(0, 0, cv.width, cv.height);
-    g.fillStyle = '#cfe8ff';
-    for (const [x, y, r] of stars) {
-      g.globalAlpha = r / 2;
-      g.fillRect(x * cv.width, (y * cv.height + t * r * .008) % cv.height, r, r);
-    }
+    window.jaysDrawMenuWarpField(g, cv.width, cv.height, t, warpField);
     window.jaysDrawMenuFlyby(g, cv.width, cv.height, t);
     requestAnimationFrame(draw);
   }
@@ -13430,3 +13457,113 @@ html.jays-handheld .touch:not([style*="visibility: visible"]) *{pointer-events:n
 /* Cancel the letter spacing after the last T so the LEDs + BATT sit dead centre. */
 html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2em}
 </style>
+
+<style id="handheld-responsive-alignment" data-no-theme>
+/* Keep the handheld case flush to the viewport; adjust only the control group's spare-space position. */
+@media (max-width:599px){
+  html.jays-handheld body::after{inset:1px !important}
+  html.jays-handheld main>div[style*="relative"]{top:var(--hh-controls-offset,0px) !important}
+}
+</style>
+<script id="handheld-responsive-alignment">
+(() => {
+  const root = document.documentElement;
+  const main = document.querySelector('main');
+  const stage = main?.querySelector('.stage');
+  const controls = stage?.nextElementSibling;
+  if (!main || !stage || !controls) return;
+  const folded = matchMedia('(max-width:599px)');
+  let raf = 0;
+
+  const schedule = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      if (!folded.matches || !root.classList.contains('jays-handheld')) {
+        controls.style.removeProperty('--hh-controls-offset');
+        return;
+      }
+
+      /* Measure the unshifted flow position, then use only spare space below it. */
+      controls.style.setProperty('--hh-controls-offset', '0px');
+      const box = controls.getBoundingClientRect();
+      const mainBox = main.getBoundingClientRect();
+      const bottomPadding = parseFloat(getComputedStyle(main).paddingBottom) || 0;
+      const targetBottom = mainBox.bottom - bottomPadding - 64;
+      const offset = Math.max(0, Math.round(targetBottom - box.bottom));
+      controls.style.setProperty('--hh-controls-offset', `${offset}px`);
+    });
+  };
+
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(schedule);
+    [main, stage, controls].forEach(el => observer.observe(el));
+  }
+  new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', schedule);
+  window.visualViewport?.addEventListener('resize', schedule);
+  schedule();
+})();
+</script>
+<script id="main-menu-score-star-rotation">
+(() => {
+  const overlay = document.getElementById('overlay');
+  if (!overlay) return;
+  let activeMenu = null;
+  let showingStar = false;
+
+  function updateMenuScoreDisplay() {
+    const menu = overlay.querySelector('.hs-menu');
+    if (!menu) {
+      activeMenu = null;
+      showingStar = false;
+      return;
+    }
+    if (menu !== activeMenu) {
+      activeMenu = menu;
+      showingStar = false;
+    }
+    const name = menu.querySelector('#hs-menu-name');
+    if (!name) return;
+    let slot = menu.querySelector('.hs-name-slot');
+    if (!slot) {
+      slot = document.createElement('span');
+      slot.className = 'hs-name-slot';
+      name.before(slot);
+      slot.appendChild(name);
+    }
+    let star = menu.querySelector('#hs-menu-star');
+    if (!star) {
+      star = document.createElement('b');
+      star.id = 'hs-menu-star';
+      star.className = 'hs-rank-star';
+      star.textContent = '★';
+      star.setAttribute('aria-label', 'Rank 1');
+      star.setAttribute('aria-hidden', 'true');
+    }
+    if (star.parentElement !== slot) slot.appendChild(star);
+
+    const board = typeof window.jaysLoadBoard === 'function' ? window.jaysLoadBoard() : [];
+    const leader = Array.isArray(board) ? board[0] : null;
+    name.textContent = leader?.name || '---';
+    if (!leader) {
+      menu.classList.remove('show-rank-star');
+      showingStar = false;
+      star.className = 'hs-rank-star';
+      return;
+    }
+
+    // The main-menu high score is the first row of the sorted table, whose star is gold.
+    star.className = 'hs-rank-star gold';
+    menu.classList.toggle('show-rank-star', showingStar);
+  }
+
+  updateMenuScoreDisplay();
+  setInterval(() => {
+    const menu = overlay.querySelector('.hs-menu');
+    if (menu && menu === activeMenu && Array.isArray(window.jaysLoadBoard?.()) && window.jaysLoadBoard().length) {
+      showingStar = !showingStar;
+    }
+    updateMenuScoreDisplay();
+  }, 2400);
+})();
+</script>
