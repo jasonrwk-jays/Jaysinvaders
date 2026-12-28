@@ -10408,7 +10408,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
         b.disabled = locked;
         b.setAttribute('aria-disabled', String(locked));
         b.setAttribute('aria-pressed', String(!locked && m !== 'off'));
-        b.setAttribute('aria-label', 'screen ' + (labels[m] || 'NORMAL') + (locked ? ' (locked in default mono)' : ''));
+        b.setAttribute('aria-label', 'screen ' + (labels[m] || 'NORMAL') + (locked ? ' (locked in retro mono)' : ''));
       } else if (opt === 'theme') {
         const t = window.jaysOptions.theme || 'blue';
         const labels = { blue: 'BLUE', red: 'RED', smoke: 'SMOKE', white: 'WHITE', oled: 'BLACK', darkgreen: 'GREEN', purple: 'PURPLE', yellow: 'YELLOW', orange: 'ORANGE', pink: 'PINK', silver: 'SILVER', oldbrown: 'OLD BROWN', reactive: 'REACTIVE' };
@@ -10421,7 +10421,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
       } else if (opt === 'handheld') {
         const raw = window.jaysOptions.handheld;
         const h = raw === 'color' ? 'colour' : (raw === 'normal' ? 'mono' : ((window.jaysHandheldOrder || ['off', 'colour', 'mono', 'theme']).includes(raw) ? raw : 'colour'));
-        const labels = { off: 'OFF', colour: 'DEFAULT COLOUR', mono: 'DEFAULT MONO', theme: 'FOLLOW THEME' };
+        const labels = { off: 'OFF', colour: 'RETRO COLOUR', mono: 'RETRO MONO', theme: 'FOLLOW THEME' };
         b.textContent = labels[h];
         b.setAttribute('aria-pressed', String(h !== 'off'));
         b.setAttribute('aria-label', 'handheld mode ' + labels[h].toLowerCase());
