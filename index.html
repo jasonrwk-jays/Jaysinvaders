@@ -279,7 +279,7 @@ window.UPDATE_HISTORY = [
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Jays Invaders Advanced v1.63</title>
+<title>Jays Invaders</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 /* Block accidental text highlight / long-press select everywhere except real form fields. */
@@ -1008,6 +1008,7 @@ html.jays-transparent-borders select {
     enabled: true, context: null, musicTimer: null, musicStep: 0,
     lastEffectAt: 0, masterGain: null
   };
+  const canisterPingTimers = { power: 0, arc: 0 };
 
   let direction = 1;
   let alienSpeed = CONFIG.alienBaseSpeed;
@@ -1601,6 +1602,22 @@ html.jays-transparent-borders select {
   function coreAlarmSound() {
     const step = coreBeepCount++ % 3;
     playTone([392, 494, 587][step], 0.2, 'sine', 0.03);
+  }
+
+  function updateCanisterPing(kind, falling, dt) {
+    if (!falling) {
+      canisterPingTimers[kind] = 0;
+      return;
+    }
+    canisterPingTimers[kind] -= dt;
+    if (canisterPingTimers[kind] > 0) return;
+    if (effectAllowed()) {
+      playTone(920, 0.13, 'sine', 0.018, 680);
+      playTone(920, 0.18, 'sine', 0.007, 560, 0.12);
+      canisterPingTimers[kind] = 0.82;
+    } else {
+      canisterPingTimers[kind] = 0.04;
+    }
   }
 
   function coreCatchSound() {
@@ -4248,6 +4265,7 @@ html.jays-transparent-borders select {
         };
         if (overlaps(coreBox, shipBox)) {
           collectCore();
+          updateCanisterPing('power', false, dt);
           return;
         }
       }
@@ -4259,6 +4277,7 @@ html.jays-transparent-borders select {
         dropMiss.kind = 'core';
       }
     }
+    updateCanisterPing('power', !!entities.core, dt);
   }
 
   function beginAssault(living) {
@@ -7441,7 +7460,10 @@ html.jays-transparent-borders select {
       if (plane.x > WIDTH + 80 || plane.x < -80) arc.plane = null;
     }
     const core = arc.core;
-    if (!core) return;
+    if (!core) {
+      updateCanisterPing('arc', false, dt);
+      return;
+    }
     core.t += dt;
     core.y += CONFIG.coreFallSpeed * dt;
     core.x = core.baseX + Math.sin(core.t * 2.2) * 14;
@@ -7462,6 +7484,7 @@ html.jays-transparent-borders select {
       dropMiss.kind = 'arc';
       arcState('idle'); // missed: another arrives in 3 or 4 waves
     }
+    updateCanisterPing('arc', !!arc.core, dt);
   }
 
   function drawArcDrop(time) {
@@ -11879,23 +11902,25 @@ navigator.getBattery?.().then(battery => {
       '#ffd21f': ['#ffec80', '#ffe766', '#eab800', '#6b4f00'],
       '#19e456': ['#8cffa0', '#72ff8a', '#0fd447', '#05601f']
     };
-    let defs = '', leds = '';
+    let defs = '<radialGradient id="h"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".55" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+      + '<radialGradient id="s"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>', leds = '';
     colours.forEach((colour, i) => {
       const x = 11 + i * 18;
       const on = i < lit;
       const [core, hot, body, deep] = SHADES[colour];
-      defs += '<radialGradient id="d' + i + '" cx=".5" cy=".53" r=".55">'
+      defs += '<radialGradient id="d' + i + '" cx=".5" cy=".53" r=".73">'
         + (on
-          ? '<stop offset="0" stop-color="' + core + '"/><stop offset=".3" stop-color="' + hot + '"/><stop offset=".62" stop-color="' + body + '"/><stop offset="1" stop-color="' + deep + '"/>'
+          ? '<stop offset=".09" stop-color="' + core + '"/><stop offset=".25" stop-color="' + hot + '"/><stop offset=".53" stop-color="' + body + '"/><stop offset=".82" stop-color="' + deep + '"/><stop offset="1" stop-color="#170204"/>'
           : '<stop offset="0" stop-color="' + deep + '"/><stop offset="1" stop-color="#140c0c"/>')
         + '</radialGradient>'
         + '<radialGradient id="g' + i + '"><stop offset=".45" stop-color="' + body + '" stop-opacity=".85"/><stop offset="1" stop-color="' + body + '" stop-opacity="0"/></radialGradient>';
       leds += (on ? '<circle cx="' + x + '" cy="11" r="11" fill="url(#g' + i + ')"/>' : '')
-        + '<circle cx="' + x + '" cy="12" r="7.2" fill="#fff" opacity=".4"/>'
+        + '<circle cx="' + x + '" cy="12" r="8.4" fill="#fff" opacity=".3"/>'
+        + '<circle cx="' + x + '" cy="10.3" r="8.4" fill="#000" opacity=".42"/>'
         + '<circle cx="' + x + '" cy="11" r="7.2" fill="#0b0b0d"/>'
         + '<circle cx="' + x + '" cy="11" r="6" fill="url(#d' + i + ')"/>'
-        + '<ellipse cx="' + (x - 1.8) + '" cy="8" rx="2.3" ry="1.5" fill="#fff" opacity="' + (on ? '.9' : '.35') + '"/>'
-        + '<circle cx="' + (x + 2) + '" cy="14" r="1.3" fill="#fff" opacity="' + (on ? '.35' : '.1') + '"/>';
+        + '<ellipse cx="' + (x - 1.7) + '" cy="7.9" rx="4.1" ry="2.64" fill="url(#h)" opacity="' + (on ? '1' : '.35') + '"/>'
+        + '<circle cx="' + (x + 2.2) + '" cy="14.6" r="3" fill="url(#s)" opacity="' + (on ? '1' : '.3') + '"/>';
     });
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="22" viewBox="0 0 76 22"><defs>' + defs + '</defs>' + leds + '</svg>';
     root.style.setProperty('--jays-leds-round', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") no-repeat');
@@ -11906,13 +11931,23 @@ navigator.getBattery?.().then(battery => {
     paintLeds(1, BAND);
     root.style.setProperty('--jays-leds-first-flash-striped', root.style.getPropertyValue('--jays-leds-striped'));
     root.style.setProperty('--jays-leds-first-flash-round', root.style.getPropertyValue('--jays-leds-round'));
+    const imageOnly = value => value.replace(/\s+no-repeat\s*$/, '');
+    root.style.setProperty('--jays-single-led-on-striped', imageOnly(root.style.getPropertyValue('--jays-leds-first-flash-striped')));
+    root.style.setProperty('--jays-single-led-on-round', imageOnly(root.style.getPropertyValue('--jays-leds-first-flash-round')));
     paintLeds(0, BAND);
+    root.style.setProperty('--jays-single-led-off-striped', imageOnly(root.style.getPropertyValue('--jays-leds-striped')));
+    root.style.setProperty('--jays-single-led-off-round', imageOnly(root.style.getPropertyValue('--jays-leds-round')));
   };
   const stopChargeAnim = () => {
     if (chargeAnimTimer) {
       clearInterval(chargeAnimTimer);
       chargeAnimTimer = 0;
     }
+  };
+  const setBatteryState = (root, state) => {
+    root.dataset.jaysBattery = state;
+    const chosen = root.dataset.jaysLedColourChoice;
+    if (chosen) root.dataset.jaysLedColour = state === 'low' || state === 'critical' ? 'red' : chosen;
   };
   const show = () => {
     const percent = battery.level * 100;
@@ -11923,7 +11958,7 @@ navigator.getBattery?.().then(battery => {
     // Above 5% and below 15% (not charging), one red LED flashes; at or below 5%, all four flash red.
     // While charging: LEDs fill left-to-right in a repeating row (1 -> 2 -> 3 -> 4).
     if (battery.charging) {
-      root.dataset.jaysBattery = 'charging';
+      setBatteryState(root, 'charging');
       if (!chargeAnimTimer) {
         chargeAnimStep = 0;
         const tick = () => {
@@ -11938,18 +11973,19 @@ navigator.getBattery?.().then(battery => {
     stopChargeAnim();
     const critical = percent <= 5;
     if (critical) {
-      paintLeds(4, ['#ff2a2a', '#ff2a2a', '#ff2a2a', '#ff2a2a']);
-      root.dataset.jaysBattery = 'critical';
+      paintFirstFlashOverlay();
+      paintLeds(0, ['#ff2a2a', '#ff2a2a', '#ff2a2a', '#ff2a2a']);
+      setBatteryState(root, 'critical');
       return;
     }
     if (percent < 15) {
       paintFirstFlashOverlay();
-      root.dataset.jaysBattery = 'low';
+      setBatteryState(root, 'low');
       return;
     }
     const lit = Math.ceil(level * 4 / 100);
     paintLeds(lit, BAND);
-    root.dataset.jaysBattery = 'on';
+    setBatteryState(root, 'on');
   };
   battery.addEventListener('levelchange', show);
   battery.addEventListener('chargingchange', show);
@@ -11960,22 +11996,22 @@ navigator.getBattery?.().then(battery => {
   style.textContent = `
 html.jays-handheld #jays-battery{display:none}
 #jays-batt-meter{display:none}
+html.jays-handheld #jays-batt-meter{position:absolute;left:50%;right:auto;top:-26px;height:16px;display:flex;flex-direction:row;align-items:center;gap:6px;pointer-events:none;z-index:2;transform:translateX(-50%);font:900 9px/1 system-ui,sans-serif;letter-spacing:.2em;color:hsl(235 45% 26%);text-shadow:0 1px 0 rgba(255,255,255,.5),0 -1px 0 rgba(0,0,0,.32)}
 html.jays-handheld[data-jays-battery] main>div[style*="relative"]::before{left:18px;transform:none}
 html.jays-handheld[data-jays-battery] main>div[style*="relative"]::after{left:38px;transform:none}
-html.jays-handheld #jays-batt-meter{position:absolute;left:50%;right:auto;top:-26px;height:16px;display:flex;flex-direction:row;align-items:center;gap:6px;pointer-events:none;z-index:2;transform:translateX(-50%);font:900 9px/1 system-ui,sans-serif;letter-spacing:.2em;color:hsl(235 45% 26%);text-shadow:0 1px 0 rgba(255,255,255,.5),0 -1px 0 rgba(0,0,0,.32)}
 #jays-batt-meter i{position:relative;flex:0 0 auto;width:76px;height:22px;background:var(--jays-leds-striped)}
 html[data-jays-led-style="old"] #jays-batt-meter i{background:var(--jays-leds-round)}
-#jays-batt-meter i::after{content:"";position:absolute;left:0;top:0;width:21px;height:22px;background:var(--jays-leds-first-flash-striped);opacity:0;clip-path:inset(0);pointer-events:none}
-html[data-jays-led-style="old"] #jays-batt-meter i::after{background:var(--jays-leds-first-flash-round)}
-html.jays-handheld[data-jays-battery="low"] #jays-batt-meter i::after{animation:jays-batt-first-led .55s steps(1,end) infinite}
-html.jays-handheld[data-jays-battery="critical"] #jays-batt-meter i{animation:jays-batt-critical .55s steps(1,end) infinite}
 @keyframes jays-batt-first-led{0%,49%{opacity:1;filter:brightness(1.35) drop-shadow(0 0 4px #ff2a2a)}50%,100%{opacity:0;filter:brightness(1)}}
 @keyframes jays-batt-critical{0%,49%{opacity:1;filter:brightness(1.35) drop-shadow(0 0 4px #ff2a2a)}50%,100%{opacity:.22;filter:brightness(.55)}}`;
   document.head.appendChild(style);
   const meter = document.createElement('div');
   meter.id = 'jays-batt-meter';
-  meter.innerHTML = '<i></i>BATT';
+  meter.innerHTML = '<i class="jays-batt-strip"><b class="jays-batt-lens"></b><b class="jays-batt-lens"></b><b class="jays-batt-lens"></b><b class="jays-batt-lens"></b></i>BATT';
   document.querySelector('main>div[style*="relative"]')?.appendChild(meter);
+  const singleLedWarningOverlay = document.createElement('span');
+  singleLedWarningOverlay.id = 'jays-single-led-warning-overlay';
+  singleLedWarningOverlay.setAttribute('aria-hidden', 'true');
+  document.querySelector('main>div[style*="relative"]')?.appendChild(singleLedWarningOverlay);
   document.body.appendChild(chip);
 }).catch(() => {});
 </script>
@@ -12415,10 +12451,11 @@ html.jays-handheld main>div[style*="relative"]::after{
     root.dataset.jaysLedStyle = mode.startsWith('old-') ? 'old' : 'striped';
     if (colour === 'battery') {
       root.dataset.jaysIndicator = 'meter';
-      // keep last LED colour data attribute harmless while meter is shown
+      if (root.dataset.jaysLedColourChoice) root.dataset.jaysLedColour = root.dataset.jaysLedColourChoice;
     } else {
       root.dataset.jaysIndicator = 'led';
-      root.dataset.jaysLedColour = colour;
+      root.dataset.jaysLedColourChoice = colour;
+      root.dataset.jaysLedColour = root.dataset.jaysBattery === 'low' || root.dataset.jaysBattery === 'critical' ? 'red' : colour;
     }
     return labels[mode];
   };
@@ -12489,19 +12526,6 @@ html.jays-handheld[data-jays-indicator="off"] main>div[style*="relative"]::after
 html.jays-handheld[data-jays-indicator="off"] #jays-batt-meter{
   display:none !important;
 }
-/* In single-LED mode, keep the chosen hue normally; only low-battery warnings turn it red. */
-html.jays-handheld[data-jays-indicator="led"][data-jays-battery="low"] main>div[style*="relative"]::before,
-html.jays-handheld[data-jays-indicator="led"][data-jays-battery="critical"] main>div[style*="relative"]::before{
-  --led-core:#ff7a66 !important;--led-hot:#ff5a48 !important;--led-body:#e50b0b !important;--led-deep:#6d0205 !important;--led-rgb:255,30,24 !important;
-}
-html.jays-handheld[data-jays-indicator="led"][data-jays-battery="low"] main>div[style*="relative"]::before{animation:jays-single-led-warning .7s steps(1,end) infinite !important}
-html.jays-handheld[data-jays-indicator="led"][data-jays-battery="critical"] main>div[style*="relative"]::before{animation:jays-single-led-critical .3s steps(1,end) infinite !important}
-html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-battery="low"][data-jays-led-colour="green"] main>div[style*="relative"]::before,
-html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-battery="critical"][data-jays-led-colour="green"] main>div[style*="relative"]::before{filter:hue-rotate(222deg) !important}
-html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-battery="low"][data-jays-led-colour="blue"] main>div[style*="relative"]::before,
-html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-battery="critical"][data-jays-led-colour="blue"] main>div[style*="relative"]::before{filter:hue-rotate(152deg) !important}
-@keyframes jays-single-led-warning{0%,49%{opacity:1}50%,100%{opacity:.22}}
-@keyframes jays-single-led-critical{0%,49%{opacity:1}50%,100%{opacity:.22}}
 </style>
 <style id="handheld-striped-power-led" data-no-theme>
 /* Power LED as one slanted lens, matching the striped battery LEDs. */
@@ -12509,6 +12533,41 @@ html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"] mai
 html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="red"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff7a66%22%2F%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%23ff5a48%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%23e50b0b%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%236d0205%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23e50b0b%22%20stop-opacity%3D%22.8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e50b0b%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22f%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff7a66%22%2F%3E%3Cstop%20offset%3D%22.35%22%20stop-color%3D%22%23ff7a66%22%20stop-opacity%3D%22.95%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ff7a66%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22%2F%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%222.4%22%20ry%3D%225.6%22%20transform%3D%22rotate%2822.6%2010%2011%29%22%20fill%3D%22url%28%23f%29%22%2F%3E%3C%2Fsvg%3E") no-repeat !important}
 html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="green"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238cffa0%22%2F%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%2372ff8a%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%230fd447%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2305601f%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%230fd447%22%20stop-opacity%3D%22.8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230fd447%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22f%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238cffa0%22%2F%3E%3Cstop%20offset%3D%22.35%22%20stop-color%3D%22%238cffa0%22%20stop-opacity%3D%22.95%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238cffa0%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22%2F%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%222.4%22%20ry%3D%225.6%22%20transform%3D%22rotate%2822.6%2010%2011%29%22%20fill%3D%22url%28%23f%29%22%2F%3E%3C%2Fsvg%3E") no-repeat !important}
 html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="blue"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238cd8ff%22%2F%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%2372cfff%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%230c80ee%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23073579%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%230c80ee%22%20stop-opacity%3D%22.8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230c80ee%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22f%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238cd8ff%22%2F%3E%3Cstop%20offset%3D%22.35%22%20stop-color%3D%22%238cd8ff%22%20stop-opacity%3D%22.95%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238cd8ff%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22%2F%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%222.4%22%20ry%3D%225.6%22%20transform%3D%22rotate%2822.6%2010%2011%29%22%20fill%3D%22url%28%23f%29%22%2F%3E%3C%2Fsvg%3E") no-repeat !important}
+</style>
+<style id="handheld-warning-lens-only" data-no-theme>
+/* The standalone LED keeps its LASTGOOD artwork; warning overlays here apply only to the battery row. */
+@keyframes jays-single-meter-led-warning{0%,49%{background-size:76px 22px,76px 22px}50%,100%{background-size:0 0,76px 22px}}
+@keyframes jays-single-meter-led-critical{0%,49%{background-size:76px 22px,76px 22px}50%,100%{background-size:0 0,76px 22px}}
+#jays-batt-meter .jays-batt-lens{display:none;position:absolute;top:0;width:21px;height:22px;pointer-events:none;background-repeat:no-repeat,no-repeat;background-position:left top,left top;background-size:76px 22px,76px 22px}
+#jays-batt-meter .jays-batt-lens:nth-child(1){left:0}
+#jays-batt-meter .jays-batt-lens:nth-child(2){left:18px}
+#jays-batt-meter .jays-batt-lens:nth-child(3){left:36px}
+#jays-batt-meter .jays-batt-lens:nth-child(4){left:54px}
+html[data-jays-led-style="old"] #jays-batt-meter .jays-batt-lens{border-radius:50%;clip-path:circle(50% at 50% 50%)}
+html.jays-handheld[data-jays-indicator="meter"][data-jays-battery="low"] #jays-batt-meter .jays-batt-lens:first-child{display:block;background-image:var(--jays-single-led-on-striped),var(--jays-single-led-off-striped);animation:jays-single-meter-led-warning .7s steps(1,end) infinite}
+html.jays-handheld[data-jays-indicator="meter"][data-jays-battery="critical"] #jays-batt-meter .jays-batt-lens{display:block;background-image:var(--jays-single-led-on-striped),var(--jays-single-led-off-striped);animation:jays-single-meter-led-critical .3s steps(1,end) infinite}
+html.jays-handheld[data-jays-led-style="old"][data-jays-indicator="meter"][data-jays-battery="low"] #jays-batt-meter .jays-batt-lens:first-child{background-image:var(--jays-single-led-on-round),var(--jays-single-led-off-round)}
+html.jays-handheld[data-jays-led-style="old"][data-jays-indicator="meter"][data-jays-battery="critical"] #jays-batt-meter .jays-batt-lens{background-image:var(--jays-single-led-on-round),var(--jays-single-led-off-round)}
+</style>
+<style id="standalone-led-warning-overlay" data-no-theme>
+/* Keep the original standalone artwork; dim only the lens face during its warning flash. */
+/* The rim, glow and POWER label stay on their untouched original pseudos. */
+#jays-single-led-warning-overlay{display:none;position:absolute;pointer-events:none;z-index:3;box-sizing:border-box;margin:0;padding:0;border:0}
+html.jays-handheld[data-jays-indicator="led"][data-jays-battery="low"] #jays-single-led-warning-overlay{display:block;animation:jays-single-led-overlay-flash .7s steps(1,end) infinite}
+html.jays-handheld[data-jays-indicator="led"][data-jays-battery="critical"] #jays-single-led-warning-overlay{display:block;animation:jays-single-led-overlay-flash .3s steps(1,end) infinite}
+@keyframes jays-single-led-overlay-flash{0%,49%{opacity:0}50%,100%{opacity:1}}
+html.jays-handheld[data-jays-led-style="old"] #jays-single-led-warning-overlay{
+  left:50%;top:-25px;width:14px;height:14px;transform:translateX(-36px);
+  border-radius:50%;clip-path:circle(50% at 50% 50%);
+  background:radial-gradient(circle at 50% 53%,#140204 0 9%,#240204 25%,#3b0305 53%,#6d0205 82%,#170204 100%);
+}
+html.jays-handheld[data-jays-led-style="striped"] #jays-single-led-warning-overlay{
+  left:50%;top:-29px;width:20px;height:22px;transform:translateX(-39px);
+  clip-path:polygon(40% 22.7%,85% 22.7%,60% 77.3%,15% 77.3%);
+  background:radial-gradient(ellipse at 50% 45%,#140204 0%,#3b0305 55%,#6d0205 100%);
+}
+html.jays-handheld[data-jays-indicator="led"][data-jays-battery="low"] #jays-single-led-warning-overlay{animation:jays-single-led-overlay-flash .7s steps(1,end) infinite}
+html.jays-handheld[data-jays-indicator="led"][data-jays-battery="critical"] #jays-single-led-warning-overlay{animation:jays-single-led-overlay-flash .3s steps(1,end) infinite}
 </style>
 <style id="score-line-nudge" data-no-theme>
 /* Score line sits a little lower; nothing else moves. */
@@ -13450,7 +13509,8 @@ html.jays-handheld body::after{
 html.jays-handheld .toolbar #menu-btn{scale:.8;transform-origin:50% 100%}
 html.jays-handheld main>div[style*="relative"]::before,
 html.jays-handheld main>div[style*="relative"]::after,
-html.jays-handheld #jays-batt-meter{translate:0 5px}
+html.jays-handheld #jays-batt-meter,
+html.jays-handheld #jays-single-led-warning-overlay{translate:0 5px}
 </style>
 <style id="speaker-level-test">
 /* TEST: folded handheld grilles level with the battery meter under the screen. */
