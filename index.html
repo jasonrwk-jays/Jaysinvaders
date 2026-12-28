@@ -13418,3 +13418,11 @@ html.jays-handheld #jays-batt-meter{translate:0 5px}
   later();
 })();
 </script>
+<style id="handheld-buttons-always">
+/* The handheld's buttons are part of the case: always drawn, but only pressable during a game. */
+html.jays-handheld .toolbar,html.jays-handheld .touch{visibility:visible !important}
+html.jays-handheld .toolbar:not([style*="visibility: visible"]),
+html.jays-handheld .toolbar:not([style*="visibility: visible"]) *,
+html.jays-handheld .touch:not([style*="visibility: visible"]),
+html.jays-handheld .touch:not([style*="visibility: visible"]) *{pointer-events:none !important}
+</style>
