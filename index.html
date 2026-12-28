@@ -11817,10 +11817,10 @@ navigator.getBattery?.().then(battery => {
     const root = document.documentElement;
     /* Striped domed LEDs, shaded like the green, red and blue power LED: [core, hot, body, deep] */
     const SHADES = {
-      '#ff2a2a': ['#fff1e6', '#ff5a48', '#e50b0b', '#6d0205'],
-      '#ff9d10': ['#fff6e4', '#ffbe4a', '#f08800', '#6e3600'],
-      '#ffd21f': ['#fffdea', '#ffe766', '#eab800', '#6b4f00'],
-      '#19e456': ['#f1fff0', '#72ff8a', '#0fd447', '#05601f']
+      '#ff2a2a': ['#ff7a66', '#ff5a48', '#e50b0b', '#6d0205'],
+      '#ff9d10': ['#ffc862', '#ffbe4a', '#f08800', '#6e3600'],
+      '#ffd21f': ['#ffec80', '#ffe766', '#eab800', '#6b4f00'],
+      '#19e456': ['#8cffa0', '#72ff8a', '#0fd447', '#05601f']
     };
     let defs = '', leds = '';
     colours.forEach((colour, i) => {
@@ -11839,8 +11839,8 @@ navigator.getBattery?.().then(battery => {
         + '<path d="' + d + '" transform="translate(0 1)" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2.6" stroke-linejoin="round"/>'
         + '<path d="' + d + '" fill="#0b0b0d" stroke="#0b0b0d" stroke-width="2.6" stroke-linejoin="round"/>'
         + '<path d="' + d + '" fill="url(#d' + i + ')"/>'
-        + '<path d="M' + (x - 1) + ' 6.2h3l-3 6.6h-2.8z" fill="#fff" opacity="' + (on ? '.7' : '.2') + '"/>'
-        + '<circle cx="' + (x - .2) + '" cy="15" r=".9" fill="#fff" opacity="' + (on ? '.45' : '.1') + '"/>';
+        + '<ellipse cx="' + x + '" cy="11" rx="2.4" ry="5.6" transform="rotate(22.6 ' + x + ' 11)" fill="url(#f' + i + ')" opacity="' + (on ? '1' : '.12') + '"/>';
+      defs += '<radialGradient id="f' + i + '"><stop offset="0" stop-color="' + core + '"/><stop offset=".35" stop-color="' + core + '" stop-opacity=".95"/><stop offset="1" stop-color="' + core + '" stop-opacity="0"/></radialGradient>';
     });
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="22" viewBox="0 0 76 22"><defs>' + defs + '</defs>' + leds + '</svg>';
     root.style.setProperty('--jays-leds-striped', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") no-repeat');
@@ -11849,10 +11849,10 @@ navigator.getBattery?.().then(battery => {
     const root = document.documentElement;
     /* Round domed LEDs, shaded like the green, red and blue power LED: [core, hot, body, deep] */
     const SHADES = {
-      '#ff2a2a': ['#fff1e6', '#ff5a48', '#e50b0b', '#6d0205'],
-      '#ff9d10': ['#fff6e4', '#ffbe4a', '#f08800', '#6e3600'],
-      '#ffd21f': ['#fffdea', '#ffe766', '#eab800', '#6b4f00'],
-      '#19e456': ['#f1fff0', '#72ff8a', '#0fd447', '#05601f']
+      '#ff2a2a': ['#ff7a66', '#ff5a48', '#e50b0b', '#6d0205'],
+      '#ff9d10': ['#ffc862', '#ffbe4a', '#f08800', '#6e3600'],
+      '#ffd21f': ['#ffec80', '#ffe766', '#eab800', '#6b4f00'],
+      '#19e456': ['#8cffa0', '#72ff8a', '#0fd447', '#05601f']
     };
     let defs = '', leds = '';
     colours.forEach((colour, i) => {
@@ -11932,7 +11932,7 @@ html.jays-handheld[data-jays-battery="critical"] #jays-batt-meter i{animation:ja
   document.head.appendChild(style);
   const meter = document.createElement('div');
   meter.id = 'jays-batt-meter';
-  meter.innerHTML = '<i></i>BATTERY';
+  meter.innerHTML = '<i></i>BATT';
   document.querySelector('main>div[style*="relative"]')?.appendChild(meter);
   document.body.appendChild(chip);
 }).catch(() => {});
@@ -12308,7 +12308,7 @@ html.jays-handheld main>div[style*="relative"]::before{
   border-radius:50%;
   pointer-events:none;
   z-index:2;
-  --led-core:#fff1e6;--led-hot:#ff5a48;--led-body:#e50b0b;--led-deep:#6d0205;--led-rgb:255,30,24;
+  --led-core:#ff7a66;--led-hot:#ff5a48;--led-body:#e50b0b;--led-deep:#6d0205;--led-rgb:255,30,24;
   background:
     radial-gradient(ellipse 34% 22% at 36% 24%,rgba(255,255,255,.95),rgba(255,255,255,.35) 55%,transparent 100%),
     radial-gradient(circle at 68% 80%,rgba(255,255,255,.34),transparent 24%),
@@ -12324,10 +12324,10 @@ html.jays-handheld main>div[style*="relative"]::before{
     0 1px 24px 8px rgba(var(--led-rgb),.14);
 }
 html.jays-handheld[data-jays-led-colour="green"] main>div[style*="relative"]::before{
-  --led-core:#f1fff0;--led-hot:#72ff8a;--led-body:#0fd447;--led-deep:#05601f;--led-rgb:30,240,85;
+  --led-core:#8cffa0;--led-hot:#72ff8a;--led-body:#0fd447;--led-deep:#05601f;--led-rgb:30,240,85;
 }
 html.jays-handheld[data-jays-led-colour="blue"] main>div[style*="relative"]::before{
-  --led-core:#f0faff;--led-hot:#72cfff;--led-body:#0c80ee;--led-deep:#073579;--led-rgb:35,150,255;
+  --led-core:#8cd8ff;--led-hot:#72cfff;--led-body:#0c80ee;--led-deep:#073579;--led-rgb:35,150,255;
 }
 html.jays-handheld main>div[style*="relative"]::after{
   content:"POWER";
@@ -12451,9 +12451,9 @@ html.jays-handheld[data-jays-indicator="off"] #jays-batt-meter{
 <style id="handheld-striped-power-led" data-no-theme>
 /* Power LED as one slanted lens, matching the striped battery LEDs. */
 html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"] main>div[style*="relative"]::before{width:20px !important;height:22px !important;top:-29px !important;transform:translateX(-39px) !important;border-radius:0 !important;box-shadow:none !important}
-html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="red"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff1e6%22/%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%23ff5a48%22/%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%23e50b0b%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%236d0205%22/%3E%3C/radialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23e50b0b%22%20stop-opacity%3D%22.8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e50b0b%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22/%3E%3Cpath%20d%3D%22M9%206.2h3l-3%206.6h-2.8z%22%20fill%3D%22%23fff%22%20opacity%3D%22.7%22/%3E%3Ccircle%20cx%3D%229.8%22%20cy%3D%2215%22%20r%3D%22.9%22%20fill%3D%22%23fff%22%20opacity%3D%22.45%22/%3E%3C/svg%3E") no-repeat !important}
-html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="green"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23f1fff0%22/%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%2372ff8a%22/%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%230fd447%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2305601f%22/%3E%3C/radialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%230fd447%22%20stop-opacity%3D%22.8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230fd447%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22/%3E%3Cpath%20d%3D%22M9%206.2h3l-3%206.6h-2.8z%22%20fill%3D%22%23fff%22%20opacity%3D%22.7%22/%3E%3Ccircle%20cx%3D%229.8%22%20cy%3D%2215%22%20r%3D%22.9%22%20fill%3D%22%23fff%22%20opacity%3D%22.45%22/%3E%3C/svg%3E") no-repeat !important}
-html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="blue"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23f0faff%22/%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%2372cfff%22/%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%230c80ee%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23073579%22/%3E%3C/radialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%230c80ee%22%20stop-opacity%3D%22.8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230c80ee%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22/%3E%3Cpath%20d%3D%22M9%206.2h3l-3%206.6h-2.8z%22%20fill%3D%22%23fff%22%20opacity%3D%22.7%22/%3E%3Ccircle%20cx%3D%229.8%22%20cy%3D%2215%22%20r%3D%22.9%22%20fill%3D%22%23fff%22%20opacity%3D%22.45%22/%3E%3C/svg%3E") no-repeat !important}
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="red"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff7a66%22%2F%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%23ff5a48%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%23e50b0b%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%236d0205%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23e50b0b%22%20stop-opacity%3D%22.8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e50b0b%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22f%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff7a66%22%2F%3E%3Cstop%20offset%3D%22.35%22%20stop-color%3D%22%23ff7a66%22%20stop-opacity%3D%22.95%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ff7a66%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22%2F%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%222.4%22%20ry%3D%225.6%22%20transform%3D%22rotate%2822.6%2010%2011%29%22%20fill%3D%22url%28%23f%29%22%2F%3E%3C%2Fsvg%3E") no-repeat !important}
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="green"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238cffa0%22%2F%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%2372ff8a%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%230fd447%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2305601f%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%230fd447%22%20stop-opacity%3D%22.8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230fd447%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22f%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238cffa0%22%2F%3E%3Cstop%20offset%3D%22.35%22%20stop-color%3D%22%238cffa0%22%20stop-opacity%3D%22.95%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238cffa0%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22%2F%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%222.4%22%20ry%3D%225.6%22%20transform%3D%22rotate%2822.6%2010%2011%29%22%20fill%3D%22url%28%23f%29%22%2F%3E%3C%2Fsvg%3E") no-repeat !important}
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="blue"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238cd8ff%22%2F%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%2372cfff%22%2F%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%230c80ee%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23073579%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%230c80ee%22%20stop-opacity%3D%22.8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230c80ee%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22f%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238cd8ff%22%2F%3E%3Cstop%20offset%3D%22.35%22%20stop-color%3D%22%238cd8ff%22%20stop-opacity%3D%22.95%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238cd8ff%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22%2F%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%222.4%22%20ry%3D%225.6%22%20transform%3D%22rotate%2822.6%2010%2011%29%22%20fill%3D%22url%28%23f%29%22%2F%3E%3C%2Fsvg%3E") no-repeat !important}
 </style>
 <style id="score-line-nudge" data-no-theme>
 /* Score line sits a little lower; nothing else moves. */
@@ -13425,4 +13425,8 @@ html.jays-handheld .toolbar:not([style*="visibility: visible"]),
 html.jays-handheld .toolbar:not([style*="visibility: visible"]) *,
 html.jays-handheld .touch:not([style*="visibility: visible"]),
 html.jays-handheld .touch:not([style*="visibility: visible"]) *{pointer-events:none !important}
+</style>
+<style id="batt-label-centre">
+/* Cancel the letter spacing after the last T so the LEDs + BATT sit dead centre. */
+html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2em}
 </style>
