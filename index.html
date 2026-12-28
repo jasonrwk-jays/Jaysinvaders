@@ -3029,11 +3029,12 @@ html.jays-transparent-borders select {
     if (game.mode !== 'paused') return;
     armDevTests();
     const overlay = $('overlay');
+    setMode('playing');
     if (overlay) {
       overlay.style.display = 'none';
       overlay.classList.remove('menu-field', 'entry-mode', 'home');
+      overlay.replaceChildren();
     }
-    setMode('playing');
   }
 
   // Saved choice of which control row sits on top.
