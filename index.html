@@ -13459,50 +13459,17 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
 </style>
 
 <style id="handheld-responsive-alignment" data-no-theme>
-/* Keep the handheld case flush to the viewport and let the control group use spare height on any handheld. */
-html.jays-handheld main>div[style*="relative"]{top:var(--hh-controls-offset,0px) !important}
+/* Taller folded phones: absorb spare flex height above the existing control group, without resizing the playfield. */
 @media (max-width:599px){
   html.jays-handheld body::after{inset:1px !important}
 }
-</style>
-<script id="handheld-responsive-alignment">
-(() => {
-  const root = document.documentElement;
-  const main = document.querySelector('main');
-  const stage = main?.querySelector('.stage');
-  const controls = stage?.nextElementSibling;
-  if (!main || !stage || !controls) return;
-  let raf = 0;
-
-  const schedule = () => {
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => {
-      if (!root.classList.contains('jays-handheld')) {
-        controls.style.removeProperty('--hh-controls-offset');
-        return;
-      }
-
-      /* Measure the unshifted flow position, then use only spare space below it. */
-      controls.style.setProperty('--hh-controls-offset', '0px');
-      const box = controls.getBoundingClientRect();
-      const mainBox = main.getBoundingClientRect();
-      const bottomPadding = parseFloat(getComputedStyle(main).paddingBottom) || 0;
-      const targetBottom = mainBox.bottom - bottomPadding - 64;
-      const offset = Math.max(0, Math.round(targetBottom - box.bottom));
-      controls.style.setProperty('--hh-controls-offset', `${offset}px`);
-    });
-  };
-
-  if (window.ResizeObserver) {
-    const observer = new ResizeObserver(schedule);
-    [main, stage, controls].forEach(el => observer.observe(el));
+@media (min-width:401px) and (max-width:599px) and (min-height:760px){
+  html.jays-handheld main>div[style*="relative"]{
+    margin-top:auto !important;
+    margin-bottom:auto !important;
   }
-  new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ['class'] });
-  addEventListener('resize', schedule);
-  window.visualViewport?.addEventListener('resize', schedule);
-  schedule();
-})();
-</script>
+}
+</style>
 <script id="main-menu-score-star-rotation">
 (() => {
   const overlay = document.getElementById('overlay');
