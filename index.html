@@ -11813,21 +11813,69 @@ navigator.getBattery?.().then(battery => {
   let chargeAnimTimer = 0;
   let chargeAnimStep = 0;
   const BAND = ['#ff2a2a', '#ff9d10', '#ffd21f', '#19e456'];
-  const paintLeds = (lit, colours) => {
+  const paintStriped = (lit, colours) => {
     const root = document.documentElement;
-    const leds = colours.map((colour, i) => {
-      const x = i * 14 + 4;
-      const slot = 'M' + (x + 4) + ' 3h5l-4 10h-5z';
+    /* Striped domed LEDs, shaded like the green, red and blue power LED: [core, hot, body, deep] */
+    const SHADES = {
+      '#ff2a2a': ['#fff1e6', '#ff5a48', '#e50b0b', '#6d0205'],
+      '#ff9d10': ['#fff6e4', '#ffbe4a', '#f08800', '#6e3600'],
+      '#ffd21f': ['#fffdea', '#ffe766', '#eab800', '#6b4f00'],
+      '#19e456': ['#f1fff0', '#72ff8a', '#0fd447', '#05601f']
+    };
+    let defs = '', leds = '';
+    colours.forEach((colour, i) => {
+      const x = 11 + i * 18;
       const on = i < lit;
-      return '<path d="' + slot + '" transform="translate(0 .9)" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="2"/>'
-        + '<path d="' + slot + '" fill="none" stroke="#151518" stroke-width="2" stroke-linejoin="round"/>'
-        + (on ? '<path d="' + slot + '" fill="' + colour + '" opacity=".9" filter="url(#g)"/>' : '')
-        + '<path d="' + slot + '" fill="' + colour + '"' + (on ? '' : ' opacity=".28"') + '/>'
-        + '<path d="M' + (x + 5.2) + ' 4.4h2l-2.4 5.4h-2z" fill="#fff" opacity="' + (on ? '.65' : '.18') + '"/>';
-    }).join('');
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="16" viewBox="0 0 60 16"><filter id="g" x="-100%" y="-60%" width="300%" height="220%"><feGaussianBlur stdDeviation="1.6"/></filter>' + leds + '</svg>';
-    root.style.setProperty('--jays-leds', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") no-repeat');
+      const [core, hot, body, deep] = SHADES[colour];
+      /* slanted lens, 9px wide, leaning like the original stripes */
+      const d = 'M' + (x - 2) + ' 5h9l-5 12h-9z';
+      defs += '<radialGradient id="d' + i + '" gradientUnits="userSpaceOnUse" cx="' + x + '" cy="11" r="8">'
+        + (on
+          ? '<stop offset="0" stop-color="' + core + '"/><stop offset=".3" stop-color="' + hot + '"/><stop offset=".65" stop-color="' + body + '"/><stop offset="1" stop-color="' + deep + '"/>'
+          : '<stop offset="0" stop-color="' + deep + '"/><stop offset="1" stop-color="#140c0c"/>')
+        + '</radialGradient>'
+        + '<radialGradient id="g' + i + '"><stop offset=".4" stop-color="' + body + '" stop-opacity=".8"/><stop offset="1" stop-color="' + body + '" stop-opacity="0"/></radialGradient>';
+      leds += (on ? '<ellipse cx="' + x + '" cy="11" rx="10" ry="11" fill="url(#g' + i + ')"/>' : '')
+        + '<path d="' + d + '" transform="translate(0 1)" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2.6" stroke-linejoin="round"/>'
+        + '<path d="' + d + '" fill="#0b0b0d" stroke="#0b0b0d" stroke-width="2.6" stroke-linejoin="round"/>'
+        + '<path d="' + d + '" fill="url(#d' + i + ')"/>'
+        + '<path d="M' + (x - 1) + ' 6.2h3l-3 6.6h-2.8z" fill="#fff" opacity="' + (on ? '.7' : '.2') + '"/>'
+        + '<circle cx="' + (x - .2) + '" cy="15" r=".9" fill="#fff" opacity="' + (on ? '.45' : '.1') + '"/>';
+    });
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="22" viewBox="0 0 76 22"><defs>' + defs + '</defs>' + leds + '</svg>';
+    root.style.setProperty('--jays-leds-striped', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") no-repeat');
   };
+  const paintRound = (lit, colours) => {
+    const root = document.documentElement;
+    /* Round domed LEDs, shaded like the green, red and blue power LED: [core, hot, body, deep] */
+    const SHADES = {
+      '#ff2a2a': ['#fff1e6', '#ff5a48', '#e50b0b', '#6d0205'],
+      '#ff9d10': ['#fff6e4', '#ffbe4a', '#f08800', '#6e3600'],
+      '#ffd21f': ['#fffdea', '#ffe766', '#eab800', '#6b4f00'],
+      '#19e456': ['#f1fff0', '#72ff8a', '#0fd447', '#05601f']
+    };
+    let defs = '', leds = '';
+    colours.forEach((colour, i) => {
+      const x = 11 + i * 18;
+      const on = i < lit;
+      const [core, hot, body, deep] = SHADES[colour];
+      defs += '<radialGradient id="d' + i + '" cx=".5" cy=".53" r=".55">'
+        + (on
+          ? '<stop offset="0" stop-color="' + core + '"/><stop offset=".3" stop-color="' + hot + '"/><stop offset=".62" stop-color="' + body + '"/><stop offset="1" stop-color="' + deep + '"/>'
+          : '<stop offset="0" stop-color="' + deep + '"/><stop offset="1" stop-color="#140c0c"/>')
+        + '</radialGradient>'
+        + '<radialGradient id="g' + i + '"><stop offset=".45" stop-color="' + body + '" stop-opacity=".85"/><stop offset="1" stop-color="' + body + '" stop-opacity="0"/></radialGradient>';
+      leds += (on ? '<circle cx="' + x + '" cy="11" r="11" fill="url(#g' + i + ')"/>' : '')
+        + '<circle cx="' + x + '" cy="12" r="7.2" fill="#fff" opacity=".4"/>'
+        + '<circle cx="' + x + '" cy="11" r="7.2" fill="#0b0b0d"/>'
+        + '<circle cx="' + x + '" cy="11" r="6" fill="url(#d' + i + ')"/>'
+        + '<ellipse cx="' + (x - 1.8) + '" cy="8" rx="2.3" ry="1.5" fill="#fff" opacity="' + (on ? '.9' : '.35') + '"/>'
+        + '<circle cx="' + (x + 2) + '" cy="14" r="1.3" fill="#fff" opacity="' + (on ? '.35' : '.1') + '"/>';
+    });
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="22" viewBox="0 0 76 22"><defs>' + defs + '</defs>' + leds + '</svg>';
+    root.style.setProperty('--jays-leds-round', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") no-repeat');
+  };
+  const paintLeds = (lit, colours) => { paintStriped(lit, colours); paintRound(lit, colours); };
   const stopChargeAnim = () => {
     if (chargeAnimTimer) {
       clearInterval(chargeAnimTimer);
@@ -11839,7 +11887,7 @@ navigator.getBattery?.().then(battery => {
     chip.textContent = (battery.charging ? '\u26A1 ' : '\uD83D\uDD0B ') + level + '%' + (battery.charging ? ' CHARGING' : '');
     chip.style.color = battery.charging ? '#6dff8a' : level <= 20 ? '#ff5c6e' : '#9df5ff';
     const root = document.documentElement;
-    // Four slanted LED lenses: 25% bands. <=15% (not charging) = all four flash red.
+    // Four striped LEDs: 25% bands. <=15% (not charging) = all four flash red.
     // While charging: LEDs fill left-to-right in a repeating row (1 -> 2 -> 3 -> 4).
     if (battery.charging) {
       root.dataset.jaysBattery = 'charging';
@@ -11877,7 +11925,8 @@ html.jays-handheld #jays-battery{display:none}
 html.jays-handheld[data-jays-battery] main>div[style*="relative"]::before{left:18px;transform:none}
 html.jays-handheld[data-jays-battery] main>div[style*="relative"]::after{left:38px;transform:none}
 html.jays-handheld #jays-batt-meter{position:absolute;left:50%;right:auto;top:-26px;height:16px;display:flex;flex-direction:row;align-items:center;gap:6px;pointer-events:none;z-index:2;transform:translateX(-50%);font:900 9px/1 system-ui,sans-serif;letter-spacing:.2em;color:hsl(235 45% 26%);text-shadow:0 1px 0 rgba(255,255,255,.5),0 -1px 0 rgba(0,0,0,.32)}
-#jays-batt-meter i{flex:0 0 auto;width:60px;height:16px;background:var(--jays-leds)}
+#jays-batt-meter i{flex:0 0 auto;width:76px;height:22px;background:var(--jays-leds-striped)}
+html[data-jays-led-style="old"] #jays-batt-meter i{background:var(--jays-leds-round)}
 html.jays-handheld[data-jays-battery="critical"] #jays-batt-meter i{animation:jays-batt-critical .55s steps(1,end) infinite}
 @keyframes jays-batt-critical{0%,49%{opacity:1;filter:brightness(1.35) drop-shadow(0 0 4px #ff2a2a)}50%,100%{opacity:.22;filter:brightness(.55)}}`;
   document.head.appendChild(style);
@@ -12301,12 +12350,16 @@ html.jays-handheld main>div[style*="relative"]::after{
 (() => {
   const key = 'jaysHandheldIndicator';
   // LED colour modes show the power LED; battery shows the level meter. Both centred.
-  const modes = ['green', 'red', 'blue', 'battery'];
+  const modes = ['battery', 'green', 'red', 'blue', 'old-battery', 'old-green', 'old-red', 'old-blue'];
   const labels = {
     green: 'POWER LED GREEN',
     red: 'POWER LED RED',
     blue: 'POWER LED BLUE',
-    battery: 'BATTERY LEVEL'
+    battery: 'BATTERY LEVEL',
+    'old-green': 'OLD LED GREEN',
+    'old-red': 'OLD LED RED',
+    'old-blue': 'OLD LED BLUE',
+    'old-battery': 'OLD BATTERY LEVEL'
   };
   let mode = 'battery';
   try {
@@ -12316,12 +12369,14 @@ html.jays-handheld main>div[style*="relative"]::after{
 
   const apply = () => {
     const root = document.documentElement;
-    if (mode === 'battery') {
+    const colour = mode.replace('old-', '');
+    root.dataset.jaysLedStyle = mode.startsWith('old-') ? 'old' : 'striped';
+    if (colour === 'battery') {
       root.dataset.jaysIndicator = 'meter';
       // keep last LED colour data attribute harmless while meter is shown
     } else {
       root.dataset.jaysIndicator = 'led';
-      root.dataset.jaysLedColour = mode;
+      root.dataset.jaysLedColour = colour;
     }
     return labels[mode];
   };
@@ -12333,7 +12388,7 @@ html.jays-handheld main>div[style*="relative"]::after{
     return apply();
   };
   // Legacy stubs
-  window.jaysHandheldLedColour = () => (mode === 'battery' ? 'GREEN' : mode.toUpperCase());
+  window.jaysHandheldLedColour = () => (mode.endsWith('battery') ? 'GREEN' : mode.replace('old-', '').toUpperCase());
   window.jaysCycleHandheldLedColour = () => window.jaysCycleIndicator();
   apply();
 })();
@@ -12392,6 +12447,17 @@ html.jays-handheld[data-jays-indicator="off"] main>div[style*="relative"]::after
 html.jays-handheld[data-jays-indicator="off"] #jays-batt-meter{
   display:none !important;
 }
+</style>
+<style id="handheld-striped-power-led" data-no-theme>
+/* Power LED as one slanted lens, matching the striped battery LEDs. */
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"] main>div[style*="relative"]::before{width:20px !important;height:22px !important;top:-29px !important;transform:translateX(-39px) !important;border-radius:0 !important;box-shadow:none !important}
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="red"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff1e6%22/%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%23ff5a48%22/%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%23e50b0b%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%236d0205%22/%3E%3C/radialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%23e50b0b%22%20stop-opacity%3D%22.8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e50b0b%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22/%3E%3Cpath%20d%3D%22M9%206.2h3l-3%206.6h-2.8z%22%20fill%3D%22%23fff%22%20opacity%3D%22.7%22/%3E%3Ccircle%20cx%3D%229.8%22%20cy%3D%2215%22%20r%3D%22.9%22%20fill%3D%22%23fff%22%20opacity%3D%22.45%22/%3E%3C/svg%3E") no-repeat !important}
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="green"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23f1fff0%22/%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%2372ff8a%22/%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%230fd447%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2305601f%22/%3E%3C/radialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%230fd447%22%20stop-opacity%3D%22.8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230fd447%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22/%3E%3Cpath%20d%3D%22M9%206.2h3l-3%206.6h-2.8z%22%20fill%3D%22%23fff%22%20opacity%3D%22.7%22/%3E%3Ccircle%20cx%3D%229.8%22%20cy%3D%2215%22%20r%3D%22.9%22%20fill%3D%22%23fff%22%20opacity%3D%22.45%22/%3E%3C/svg%3E") no-repeat !important}
+html.jays-handheld[data-jays-led-style="striped"][data-jays-indicator="led"][data-jays-led-colour="blue"] main>div[style*="relative"]::before{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2220%22%20height%3D%2222%22%20viewBox%3D%220%200%2020%2022%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22d%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2210%22%20cy%3D%2211%22%20r%3D%228%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23f0faff%22/%3E%3Cstop%20offset%3D%22.3%22%20stop-color%3D%22%2372cfff%22/%3E%3Cstop%20offset%3D%22.65%22%20stop-color%3D%22%230c80ee%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23073579%22/%3E%3C/radialGradient%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%22.4%22%20stop-color%3D%22%230c80ee%22%20stop-opacity%3D%22.8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230c80ee%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse%20cx%3D%2210%22%20cy%3D%2211%22%20rx%3D%2210%22%20ry%3D%2211%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20transform%3D%22translate%280%201%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22%230b0b0d%22%20stroke%3D%22%230b0b0d%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%205h9l-5%2012h-9z%22%20fill%3D%22url%28%23d%29%22/%3E%3Cpath%20d%3D%22M9%206.2h3l-3%206.6h-2.8z%22%20fill%3D%22%23fff%22%20opacity%3D%22.7%22/%3E%3Ccircle%20cx%3D%229.8%22%20cy%3D%2215%22%20r%3D%22.9%22%20fill%3D%22%23fff%22%20opacity%3D%22.45%22/%3E%3C/svg%3E") no-repeat !important}
+</style>
+<style id="score-line-nudge" data-no-theme>
+/* Score line sits a little lower; nothing else moves. */
+html body header .stats>span:nth-child(-n+3){position:relative !important;top:4px !important}
 </style>
 <style id="handheld-speaker-grilles" data-no-theme>
 /* Realistic deeply recessed 3D moulded speaker grilles with pill-rounded slots, lip highlights, and inner mesh. */
