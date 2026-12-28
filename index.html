@@ -13476,6 +13476,7 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
   const root = document.documentElement;
   const main = document.querySelector('main');
   const stage = main?.querySelector('.stage');
+  // Nudge the shared wrapper so the pause toolbar and touch controls move together.
   const controls = stage?.nextElementSibling;
   if (!main || !stage || !controls) return;
   const tallFolded = matchMedia('(min-width:401px) and (max-width:599px) and (min-height:760px)');
@@ -13494,7 +13495,7 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
       const bottomPadding = parseFloat(getComputedStyle(main).paddingBottom) || 0;
       const usableBottom = mainBox.bottom - bottomPadding;
       const spareBelow = usableBottom - box.bottom;
-      const nudge = Math.min(24, Math.max(0, spareBelow - 36));
+      const nudge = Math.min(32, Math.max(0, spareBelow - 36));
       controls.style.setProperty('--hh-controls-nudge', `${Math.round(nudge)}px`);
     });
   };
