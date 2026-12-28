@@ -13467,9 +13467,48 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
   html.jays-handheld main>div[style*="relative"]{
     margin-top:auto !important;
     margin-bottom:auto !important;
+    top:var(--hh-controls-nudge,0px) !important;
   }
 }
 </style>
+<script id="handheld-tall-control-nudge">
+(() => {
+  const root = document.documentElement;
+  const main = document.querySelector('main');
+  const stage = main?.querySelector('.stage');
+  const controls = stage?.nextElementSibling;
+  if (!main || !stage || !controls) return;
+  const tallFolded = matchMedia('(min-width:401px) and (max-width:599px) and (min-height:760px)');
+  let raf = 0;
+
+  const schedule = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      if (!root.classList.contains('jays-handheld') || !tallFolded.matches) {
+        controls.style.removeProperty('--hh-controls-nudge');
+        return;
+      }
+      controls.style.setProperty('--hh-controls-nudge', '0px');
+      const box = controls.getBoundingClientRect();
+      const mainBox = main.getBoundingClientRect();
+      const bottomPadding = parseFloat(getComputedStyle(main).paddingBottom) || 0;
+      const usableBottom = mainBox.bottom - bottomPadding;
+      const spareBelow = usableBottom - box.bottom;
+      const nudge = Math.min(24, Math.max(0, spareBelow - 36));
+      controls.style.setProperty('--hh-controls-nudge', `${Math.round(nudge)}px`);
+    });
+  };
+
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(schedule);
+    [main, stage, controls].forEach(el => observer.observe(el));
+  }
+  new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', schedule);
+  window.visualViewport?.addEventListener('resize', schedule);
+  schedule();
+})();
+</script>
 <script id="main-menu-score-star-rotation">
 (() => {
   const overlay = document.getElementById('overlay');
