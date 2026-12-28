@@ -12019,6 +12019,7 @@ navigator.getBattery?.().then(battery => {
   style.setAttribute('data-no-theme', '');
   style.textContent = `
 html.jays-handheld #jays-battery{display:none}
+html:not(.jays-handheld) #jays-battery{display:none}
 #jays-batt-meter{display:none}
 html.jays-handheld #jays-batt-meter{position:absolute;left:50%;right:auto;top:-26px;height:16px;display:flex;flex-direction:row;align-items:center;gap:6px;pointer-events:none;z-index:2;transform:translateX(-50%);font:900 9px/1 system-ui,sans-serif;letter-spacing:.2em;color:hsl(235 45% 26%);text-shadow:0 1px 0 rgba(255,255,255,.5),0 -1px 0 rgba(0,0,0,.32)}
 html.jays-handheld[data-jays-battery] main>div[style*="relative"]::before{left:18px;transform:none}
