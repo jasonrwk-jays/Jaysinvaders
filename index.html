@@ -367,7 +367,70 @@ canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;backg
 .overlay .pause-choices{display:flex;flex-direction:column;gap:12px;align-items:center;width:100%}
 .overlay .pause-choices button{box-sizing:border-box;width:224px;max-width:100%;min-width:0;height:36px;padding:0 8px;font-size:13px;letter-spacing:.04em;white-space:nowrap}
 .overlay .pause-choices button.confirm{background:#5a3a00;border-color:#ffbd55;color:#ffe699}
-
+/* Keep PAUSE + MENU above the overlay so a second press can resume. */
+html.jays-handheld main>div[style*="relative"],
+html.jays-handheld .toolbar,
+html.jays-handheld #menu-btn{
+  position:relative;
+  z-index:6;
+}
+/* Handheld pause: centred panel with equal space above the title and below the last button. */
+html.jays-handheld .overlay:has(>.pause-panel){
+  padding:0 !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  place-items:center !important;
+}
+html.jays-handheld .overlay>.pause-panel{
+  position:relative !important;
+  left:auto !important;
+  top:auto !important;
+  transform:none !important;
+  box-sizing:border-box !important;
+  width:calc(100% - 20px) !important;
+  max-width:300px !important;
+  height:auto !important;
+  min-height:0 !important;
+  max-height:calc(100% - 24px) !important;
+  margin:0 auto !important;
+  padding:16px 12px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:12px !important;
+}
+html.jays-handheld .overlay .pause-head{
+  gap:0;
+  flex:0 0 auto;
+  margin:0;
+}
+html.jays-handheld .overlay .pause-head h2{
+  margin:0 !important;
+  font-size:20px !important;
+}
+html.jays-handheld .overlay .pause-sub{
+  display:none;
+}
+html.jays-handheld .overlay .pause-choices{
+  flex:0 0 auto;
+  width:100%;
+  min-height:0;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:10px !important;
+}
+html.jays-handheld .overlay .pause-choices button{
+  flex:0 0 auto !important;
+  width:min(224px,100%) !important;
+  height:34px !important;
+  min-height:34px !important;
+  margin:0 !important;
+  font-size:12px !important;
+}
 .overlay h2{font-size:clamp(25px,5vw,44px);margin:0;color:#ff4d5e;letter-spacing:.08em;text-shadow:0 0 18px #e0102a}.overlay .reset-screen-title{font-size:clamp(25px,5vw,44px);font-weight:700;line-height:normal;margin:0}.overlay p{color:#f0c8cf}
 .overlay button{border-color:#a8313f;background:#4a0f19;color:#ffdce0}
 .overlay button.primary{background:#b3162b;border-color:#ff5c6e;color:white}
@@ -513,7 +576,7 @@ html.jays-transparent-borders select {
   </div>
 </div>
 </div>
-<div class="hint">On phones and tablets, use the on-screen controls. Hold EMP, SHIELD or AD for 0.7 seconds to activate. Tap PAUSE + MENU once to open the pause menu. When FIRE flashes red and blue, hold it for 0.5 seconds to fire the laser. Sound starts after you press Start.</div>
+<div class="hint">On phones and tablets, use the on-screen controls. Hold EMP, SHIELD or AD for 0.7 seconds to activate. Tap PAUSE + MENU to pause; tap it again to resume. When FIRE flashes red and blue, hold it for 0.5 seconds to fire the laser. Sound starts after you press Start.</div>
 </main>
 <script>
 (() => {
@@ -2965,6 +3028,11 @@ html.jays-transparent-borders select {
   function resumeGame() {
     if (game.mode !== 'paused') return;
     armDevTests();
+    const overlay = $('overlay');
+    if (overlay) {
+      overlay.style.display = 'none';
+      overlay.classList.remove('menu-field', 'entry-mode', 'home');
+    }
     setMode('playing');
   }
 
@@ -3024,8 +3092,8 @@ html.jays-transparent-borders select {
     // Full-height column so space above the title matches space below the last button
     // (same even spacing used on OPTIONS / HIGH SCORES).
     const foldedHandheld = document.documentElement.classList.contains('jays-handheld') && window.innerWidth < 600;
-    const resumeButton = foldedHandheld ? '' : '<button class="primary" id="choice-resume" type="button">Ⅱ RESUME</button>';
-    const ledColourButton = foldedHandheld ? '<button class="primary" id="choice-led-colour" type="button">LED COLOUR: ' + (window.jaysHandheldLedColour?.() || 'RED') + '</button>' : '';
+    const resumeButton = '<button class="primary" id="choice-resume" type="button">Ⅱ RESUME</button>';
+    const ledColourButton = foldedHandheld ? '<button class="primary" id="choice-led-colour" type="button">' + (window.jaysIndicatorLabel?.() || 'BATTERY LEVEL') + '</button>' : '';
     overlay.innerHTML = '<div class="pause-panel"><div class="pause-head"><h2>PAUSED</h2><p class="pause-sub">CHOOSE AN OPTION</p></div><div class="pause-choices">' + resumeButton + '<button class="primary" id="choice-reset" type="button">↻ RESET GAME</button><button class="primary" id="choice-quit" type="button">↩ RETURN TO MAIN MENU</button><button class="primary" id="choice-end" type="button">✕ QUIT TO MENU</button><button class="primary" id="choice-rows" type="button">' + window.jaysControlsMode() + '</button>' + ledColourButton + '</div></div>';
   }
 
@@ -8980,7 +9048,7 @@ html.jays-transparent-borders select {
     const key = event.key;
     if (['ArrowLeft', 'ArrowRight', ' '].includes(key)) event.preventDefault();
     input.keys[key] = true;
-    if (key.toLowerCase() === 'p') {
+    if (key.toLowerCase() === 'p' || key === 'Escape') {
       if (game.mode === 'playing') setMode('paused');
       else if (game.mode === 'paused') resumeGame();
     }
@@ -9192,8 +9260,7 @@ html.jays-transparent-borders select {
       showPauseView();
     } else if (btn.id === 'choice-led-colour') {
       if (game.mode !== 'paused') return;
-      const colour = window.jaysCycleHandheldLedColour?.() || 'RED';
-      btn.textContent = 'LED COLOUR: ' + colour;
+      btn.textContent = window.jaysCycleIndicator?.() || 'BATTERY LEVEL';
     }
     else if (btn.id === 'choice-end') {
       if (game.mode !== 'paused') return;
@@ -9265,14 +9332,19 @@ html.jays-transparent-borders select {
   applyRowOrder();
 
   // PAUSE + MENU is an immediate tap control: act on pointerdown, never wait for a hold timer.
+  // Pressing it again while paused closes the menu and resumes the game.
   const menuButton = $('menu-btn');
   const openPauseMenu = () => {
     if (game.mode === 'playing') {
       setMode('paused');
       showPauseView();
-    } else if (game.mode === 'paused') {
+      return;
+    }
+    if (game.mode === 'paused') {
       resumeGame();
-    } else if (game.mode === 'dying') {
+      return;
+    }
+    if (game.mode === 'dying') {
       game.held = 'dying';
       setMode('ready');
     }
@@ -9282,6 +9354,14 @@ html.jays-transparent-borders select {
     event.preventDefault();
     event.stopPropagation();
     openPauseMenu();
+  });
+  // Some browsers synthesise click without a reliable second pointerdown after UI changes.
+  menuButton?.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    // pointerdown already handled the action; only use click if mode still needs a toggle
+    // (e.g. accessibility tools that only send click).
+    if (event.detail === 0) openPauseMenu();
   });
   menuButton?.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -11723,6 +11803,90 @@ html.jays-handheld.jays-handheld-theme[data-jays-theme="blue"]{
   p.remove();
 })();
 </script>
+<script>
+/* Battery level and charging, top left. Stays hidden where the browser has no battery information (iPhone, Safari, Firefox). */
+navigator.getBattery?.().then(battery => {
+  const chip = document.createElement('div');
+  chip.id = 'jays-battery';
+  chip.style.cssText = 'position:fixed;top:max(4px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));z-index:100000;pointer-events:none;font:800 11px system-ui,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000';
+  let chargeAnimTimer = 0;
+  let chargeAnimStep = 0;
+  const BAND = ['#ff2a2a', '#ff9d10', '#ffd21f', '#19e456'];
+  const paintLeds = (lit, colours) => {
+    const root = document.documentElement;
+    const leds = colours.map((colour, i) => {
+      const x = i * 14 + 4;
+      const slot = 'M' + (x + 4) + ' 3h5l-4 10h-5z';
+      const on = i < lit;
+      return '<path d="' + slot + '" transform="translate(0 .9)" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="2"/>'
+        + '<path d="' + slot + '" fill="none" stroke="#151518" stroke-width="2" stroke-linejoin="round"/>'
+        + (on ? '<path d="' + slot + '" fill="' + colour + '" opacity=".9" filter="url(#g)"/>' : '')
+        + '<path d="' + slot + '" fill="' + colour + '"' + (on ? '' : ' opacity=".28"') + '/>'
+        + '<path d="M' + (x + 5.2) + ' 4.4h2l-2.4 5.4h-2z" fill="#fff" opacity="' + (on ? '.65' : '.18') + '"/>';
+    }).join('');
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="16" viewBox="0 0 60 16"><filter id="g" x="-100%" y="-60%" width="300%" height="220%"><feGaussianBlur stdDeviation="1.6"/></filter>' + leds + '</svg>';
+    root.style.setProperty('--jays-leds', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") no-repeat');
+  };
+  const stopChargeAnim = () => {
+    if (chargeAnimTimer) {
+      clearInterval(chargeAnimTimer);
+      chargeAnimTimer = 0;
+    }
+  };
+  const show = () => {
+    const level = Math.round(battery.level * 100);
+    chip.textContent = (battery.charging ? '\u26A1 ' : '\uD83D\uDD0B ') + level + '%' + (battery.charging ? ' CHARGING' : '');
+    chip.style.color = battery.charging ? '#6dff8a' : level <= 20 ? '#ff5c6e' : '#9df5ff';
+    const root = document.documentElement;
+    // Four slanted LED lenses: 25% bands. <=15% (not charging) = all four flash red.
+    // While charging: LEDs fill left-to-right in a repeating row (1 -> 2 -> 3 -> 4).
+    if (battery.charging) {
+      root.dataset.jaysBattery = 'charging';
+      if (!chargeAnimTimer) {
+        chargeAnimStep = 0;
+        const tick = () => {
+          chargeAnimStep = (chargeAnimStep % 4) + 1; // 1,2,3,4,1,...
+          paintLeds(chargeAnimStep, BAND);
+        };
+        tick();
+        chargeAnimTimer = setInterval(tick, 420);
+      }
+      return;
+    }
+    stopChargeAnim();
+    const critical = level > 0 && level <= 15;
+    if (critical) {
+      paintLeds(4, ['#ff2a2a', '#ff2a2a', '#ff2a2a', '#ff2a2a']);
+      root.dataset.jaysBattery = 'critical';
+      return;
+    }
+    const lit = Math.ceil(level * 4 / 100);
+    paintLeds(lit, BAND);
+    root.dataset.jaysBattery = 'on';
+  };
+  battery.addEventListener('levelchange', show);
+  battery.addEventListener('chargingchange', show);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) show(); });
+  show();
+  const style = document.createElement('style');
+  style.setAttribute('data-no-theme', '');
+  style.textContent = `
+html.jays-handheld #jays-battery{display:none}
+#jays-batt-meter{display:none}
+html.jays-handheld[data-jays-battery] main>div[style*="relative"]::before{left:18px;transform:none}
+html.jays-handheld[data-jays-battery] main>div[style*="relative"]::after{left:38px;transform:none}
+html.jays-handheld #jays-batt-meter{position:absolute;left:50%;right:auto;top:-26px;height:16px;display:flex;flex-direction:row;align-items:center;gap:6px;pointer-events:none;z-index:2;transform:translateX(-50%);font:900 9px/1 system-ui,sans-serif;letter-spacing:.2em;color:hsl(235 45% 26%);text-shadow:0 1px 0 rgba(255,255,255,.5),0 -1px 0 rgba(0,0,0,.32)}
+#jays-batt-meter i{flex:0 0 auto;width:60px;height:16px;background:var(--jays-leds)}
+html.jays-handheld[data-jays-battery="critical"] #jays-batt-meter i{animation:jays-batt-critical .55s steps(1,end) infinite}
+@keyframes jays-batt-critical{0%,49%{opacity:1;filter:brightness(1.35) drop-shadow(0 0 4px #ff2a2a)}50%,100%{opacity:.22;filter:brightness(.55)}}`;
+  document.head.appendChild(style);
+  const meter = document.createElement('div');
+  meter.id = 'jays-batt-meter';
+  meter.innerHTML = '<i></i>BATTERY';
+  document.querySelector('main>div[style*="relative"]')?.appendChild(meter);
+  document.body.appendChild(chip);
+}).catch(() => {});
+</script>
 </body></html>
 <style>
 
@@ -12087,7 +12251,7 @@ html.jays-handheld main>div[style*="relative"]::before{
   content:"";
   position:absolute;
   left:50%;
-  transform:translateX(-31px);
+  transform:translateX(-50%);
   top:-25px;
   width:14px;
   height:14px;
@@ -12119,40 +12283,115 @@ html.jays-handheld main>div[style*="relative"]::after{
   content:"POWER";
   position:absolute;
   left:50%;
-  transform:translateX(-11px);
+  transform:translateX(-50%);
   top:-25px;
   height:14px;
   display:inline-flex;
   align-items:center;
   pointer-events:none;
   z-index:2;
-  font:900 9.5px/1 system-ui,sans-serif;
-  letter-spacing:.16em;
+  font:900 9px/1 system-ui,sans-serif;
+  letter-spacing:.2em;
   color:hsl(235 45% 26%);
+  text-shadow:0 1px 0 rgba(255,255,255,.5),0 -1px 0 rgba(0,0,0,.32);
 }
 </style>
 <script id="handheld-led-colour-state">
 (() => {
-  const key = 'jaysHandheldLedColour';
-  const colours = ['red', 'green', 'blue'];
-  let colour = 'red';
+  const key = 'jaysHandheldIndicator';
+  // LED colour modes show the power LED; battery shows the level meter. Both centred.
+  const modes = ['green', 'red', 'blue', 'battery'];
+  const labels = {
+    green: 'POWER LED GREEN',
+    red: 'POWER LED RED',
+    blue: 'POWER LED BLUE',
+    battery: 'BATTERY LEVEL'
+  };
+  let mode = 'battery';
   try {
     const saved = localStorage.getItem(key);
-    if (colours.includes(saved)) colour = saved;
+    if (modes.includes(saved)) mode = saved;
   } catch {}
+
   const apply = () => {
-    document.documentElement.dataset.jaysLedColour = colour;
-    return colour.toUpperCase();
+    const root = document.documentElement;
+    if (mode === 'battery') {
+      root.dataset.jaysIndicator = 'meter';
+      // keep last LED colour data attribute harmless while meter is shown
+    } else {
+      root.dataset.jaysIndicator = 'led';
+      root.dataset.jaysLedColour = mode;
+    }
+    return labels[mode];
   };
-  window.jaysHandheldLedColour = apply;
-  window.jaysCycleHandheldLedColour = () => {
-    colour = colours[(colours.indexOf(colour) + 1) % colours.length];
-    try { localStorage.setItem(key, colour); } catch {}
+
+  window.jaysIndicatorLabel = apply;
+  window.jaysCycleIndicator = () => {
+    mode = modes[(modes.indexOf(mode) + 1) % modes.length];
+    try { localStorage.setItem(key, mode); } catch {}
     return apply();
   };
+  // Legacy stubs
+  window.jaysHandheldLedColour = () => (mode === 'battery' ? 'GREEN' : mode.toUpperCase());
+  window.jaysCycleHandheldLedColour = () => window.jaysCycleIndicator();
   apply();
 })();
 </script>
+<style id="handheld-indicator-modes" data-no-theme>
+/* LED colour modes: centred power LED + POWER label. Battery mode: centred level meter. */
+/* LED first, then POWER — equal balance around screen centre */
+html.jays-handheld[data-jays-indicator="led"] main>div[style*="relative"]::before{
+  left:50% !important;
+  /* Shift left by half the (LED + gap + text) group so the pair is centred */
+  transform:translateX(-36px) !important;
+  top:-25px !important;
+  display:block !important;
+}
+html.jays-handheld[data-jays-indicator="led"] main>div[style*="relative"]::after{
+  left:50% !important;
+  /* Sit just to the right of the LED; group still balances on centre */
+  transform:translateX(-14px) !important;
+  top:-25px !important;
+  display:inline-flex !important;
+  height:14px !important;
+  align-items:center !important;
+  font:900 9px/1 system-ui,sans-serif !important;
+  letter-spacing:.2em !important;
+  text-shadow:0 1px 0 rgba(255,255,255,.5),0 -1px 0 rgba(0,0,0,.32) !important;
+}
+html.jays-handheld[data-jays-indicator="led"] #jays-batt-meter{
+  display:none !important;
+}
+
+html.jays-handheld[data-jays-indicator="meter"] main>div[style*="relative"]::before,
+html.jays-handheld[data-jays-indicator="meter"] main>div[style*="relative"]::after{
+  display:none !important;
+  content:none !important;
+}
+html.jays-handheld[data-jays-indicator="meter"] #jays-batt-meter{
+  display:flex !important;
+  left:50% !important;
+  right:auto !important;
+  transform:translateX(-50%) !important;
+  justify-content:center !important;
+  font:900 9px/1 system-ui,sans-serif !important;
+  letter-spacing:.2em !important;
+}
+html.jays-handheld[data-jays-indicator="meter"][data-jays-battery] main>div[style*="relative"]::before,
+html.jays-handheld[data-jays-indicator="meter"][data-jays-battery] main>div[style*="relative"]::after{
+  display:none !important;
+}
+
+/* off not used in this cycle, but keep safe */
+html.jays-handheld[data-jays-indicator="off"] main>div[style*="relative"]::before,
+html.jays-handheld[data-jays-indicator="off"] main>div[style*="relative"]::after{
+  display:none !important;
+  content:none !important;
+}
+html.jays-handheld[data-jays-indicator="off"] #jays-batt-meter{
+  display:none !important;
+}
+</style>
 <style id="handheld-speaker-grilles" data-no-theme>
 /* Realistic deeply recessed 3D moulded speaker grilles with pill-rounded slots, lip highlights, and inner mesh. */
 html.jays-handheld .touch::before{
