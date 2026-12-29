@@ -14498,5 +14498,21 @@ html.jays-handheld #handheld-recess{display:block}
   later();
 })();
 </script>
+<style id="screen-fit">
+/* Options: equal space above and below on every phone. */
+html #options #options-box{justify-content:center!important;gap:clamp(10px,2.4vh,24px)!important;
+  padding-top:calc(16px + env(safe-area-inset-top,0px))!important;padding-bottom:calc(16px + env(safe-area-inset-top,0px))!important}
+html #options #options-box>*{margin-top:0!important;margin-bottom:0!important}
+/* Menu text grows on wider phones (1x up to 1.15x). */
+html #options #options-box>*,html .overlay .pause-choices{zoom:var(--ui-fit,1)}
+</style>
+<script>
+(()=>{
+  // 384 is a typical smaller phone width. The short side is used so rotating changes nothing.
+  const fit=()=>document.documentElement.style.setProperty('--ui-fit',
+    Math.max(1,Math.min(1.15,Math.min(innerWidth,innerHeight)/384)).toFixed(3));
+  addEventListener('resize',fit);fit();
+})();
+</script>
 </body>
 </html>
