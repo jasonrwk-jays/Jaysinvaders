@@ -14142,6 +14142,10 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
     layer.style.setProperty('--jays-handheld-display-calibration-top', `${center}px`);
   }
 
+  window.jaysRemeasureDisplay = () => {
+    measureFixedBezel();
+    applyState(layer.classList.contains('open') ? pending : saved);
+  };
   function syncHeaderWidth() {
     if (!isHandheldScreen()) {
       root.style.removeProperty('--jays-handheld-display-header-width');
@@ -14389,6 +14393,78 @@ html.jays-handheld #handheld-recess{display:block}
   if (window.ResizeObserver) { const o = new ResizeObserver(later); [main, head, pad].forEach(e => o.observe(e)); }
   new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', later);
+  later();
+})();
+</script>
+<style id="handheld-fx-fit" data-no-theme>
+/* Screen-mode effects cover the play screen only, never the spare space in its frame (folded handheld). */
+@media(max-width:599px){
+  html.jays-handheld main .stage[data-display-frame-locked="true"]::before,
+  html.jays-handheld main .stage[data-display-frame-locked="true"]::after,
+  html.jays-handheld main .stage[data-display-frame-locked="true"]>.crt-roll{
+    top:var(--jays-fx-top,0px) !important;bottom:auto !important;height:var(--jays-fx-h,100%) !important;
+  }
+}
+</style>
+<script id="handheld-fx-fit-script">
+(() => {
+  const stage = document.querySelector('main .stage'), game = document.getElementById('game');
+  if (!stage || !game || !window.ResizeObserver) return;
+  const fit = () => {
+    if (!game.offsetHeight) return;
+    stage.style.setProperty('--jays-fx-top', game.offsetTop + 'px');
+    stage.style.setProperty('--jays-fx-h', game.offsetHeight + 'px');
+  };
+  const watch = new ResizeObserver(fit);
+  watch.observe(game); watch.observe(stage);
+  fit();
+})();
+</script>
+<style id="handheld-short-fit" data-no-theme>
+/* Short phones: scale the whole display (score panel and screen) evenly so it ends above the battery meter. */
+@media(max-width:599px){
+  html.jays-handheld main>header.jays-short{width:var(--jays-short-w) !important;align-self:center !important}
+  html.jays-handheld main>header.jays-short>:not(#handheld-header-stars):not(#edge-line):not(#handheld-screen-divider){zoom:var(--jays-short-k)}
+}
+</style>
+<script id="handheld-short-fit-script">
+(() => {
+  const root = document.documentElement, head = document.querySelector('main>header'), game = document.getElementById('game');
+  if (!head || !game || !window.ResizeObserver) return;
+  let queued = 0, shown = '';
+  const remeasure = () => {
+    const now = head.classList.contains('jays-short') ? head.style.getPropertyValue('--jays-short-w') : '';
+    if (now !== shown) { shown = now; window.jaysRemeasureDisplay?.(); }
+  };
+  const top = sel => { const e = document.querySelector(sel), r = e && e.getBoundingClientRect(); return r && r.height ? r.top : Infinity; };
+  const fit = () => {
+    queued = 0;
+    head.classList.remove('jays-short');
+    window.jaysFitHandheldEdges?.();
+    if (!root.classList.contains('jays-handheld') || window.innerWidth >= 600) return;
+    let limit = Math.min(top('.jays-batt-meter'), top('.jays-batt-strip'));
+    if (limit === Infinity) limit = top('#menu-btn') - 30;
+    if (limit === Infinity) return;
+    const h = head.getBoundingClientRect(), bottom = game.getBoundingClientRect().bottom, space = limit - 8;
+    if (!h.width || bottom <= space) return;
+    let k = Math.max(.65, (space - h.top) / (bottom - h.top));
+    head.classList.add('jays-short');
+    for (let i = 0; i < 3; i++) {
+      head.style.setProperty('--jays-short-w', Math.round(h.width * k) + 'px');
+      head.style.setProperty('--jays-short-k', k.toFixed(3));
+      window.jaysFitHandheldEdges?.();
+      const over = game.getBoundingClientRect().bottom - space;
+      if (over <= 1 || k <= .65) break;
+      k = Math.max(.65, k - over / (bottom - h.top));
+    }
+  };
+  const later = () => { if (!queued) queued = requestAnimationFrame(() => { fit(); remeasure(); }); };
+  const watch = new ResizeObserver(later);
+  document.querySelectorAll('main, .touch, .toolbar').forEach(e => watch.observe(e));
+  new MutationObserver(later).observe(root, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', later);
+  addEventListener('click', () => setTimeout(later, 300), true);
+  setTimeout(later, 800);
   later();
 })();
 </script>
