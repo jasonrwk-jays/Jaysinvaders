@@ -1991,6 +1991,7 @@ html.jays-transparent-borders select {
     const st = document.querySelector('.stage');
     if (!st) return;
     const m = window.jaysOptions.crt;
+    const header = document.querySelector('main>header');
     st.classList.toggle('crt-on', m === 'arcade' || m === true);
     st.classList.toggle('pentile', m === 'pentile');
     st.classList.toggle('dotmatrix', m === 'dotmatrix');
@@ -2000,6 +2001,16 @@ html.jays-transparent-borders select {
     st.classList.toggle('crt-broken', m === 'oldbroken' || m === 'oldbwbroken');
     st.classList.toggle('crt-green', m === 'green');
     st.classList.toggle('crt-mono', m === 'mono');
+    if (header) {
+      header.classList.toggle('crt-on', m === 'arcade' || m === true);
+      header.classList.toggle('pentile', m === 'pentile');
+      header.classList.toggle('dotmatrix', m === 'dotmatrix');
+      header.classList.toggle('crt-old', m === 'old' || m === 'oldbroken');
+      header.classList.toggle('crt-oldbw', m === 'oldbw' || m === 'oldbwbroken');
+      header.classList.toggle('crt-broken', m === 'oldbroken' || m === 'oldbwbroken');
+      header.classList.toggle('crt-green', m === 'green');
+      header.classList.toggle('crt-mono', m === 'mono');
+    }
     updateGlow(st);
     if (!st.querySelector('.crt-roll')) {
       const roll = document.createElement('div');
@@ -9403,6 +9414,10 @@ html.jays-transparent-borders select {
       setMode('ready');
     }
   };
+  // Calibration must never leave an active game running behind its controls.
+  window.jaysPauseForDisplayCalibration = () => {
+    if (game.mode === 'playing') openPauseMenu();
+  };
   menuButton?.addEventListener('pointerdown', event => {
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
@@ -11017,6 +11032,7 @@ main > .hint{display:none}
     box.innerHTML = '<div style="max-width:340px;width:100%;max-height:100%;overflow:auto;text-align:center;font:800 16px/1.5 system-ui,Segoe UI,sans-serif;letter-spacing:.06em;color:#dff3ff"><h2 style="margin:0 0 6px">WHAT&#39;S NEW</h2><b></b><p style="white-space:pre-line"></p><button type="button" style="display:block;width:100%;padding:14px;font:900 17px system-ui,Segoe UI,sans-serif;letter-spacing:.08em;color:#dff3ff;background:#10244d;border:2px solid #6fc3ff;border-radius:8px">OK</button></div>';
     // Every version newer than the last one seen (newest first). A first-time player gets just the latest.
     const history = window.UPDATE_HISTORY, last = seen();
+    if (!history.length) return;
     const at = history.findIndex(h => h[0] === last);
     const missed = history.slice(0, last === null ? 1 : at < 0 ? history.length : at);
     const list = box.querySelector('p');
@@ -11457,6 +11473,33 @@ main > .hint{display:none}
         guide.textContent = 'All done.';
       } catch (e) { send.disabled = false; await ask('Upload failed. ' + e.message, [['OK']]); }
     };
+    // Wipe the What's New notes on GitHub without choosing any file.
+    const wipe = add('button', 'CLEAR UPDATE NOTES ON GITHUB', BUTTON + 'width:100%;background:#7a0f1c;margin-top:8px');
+    wipe.type = 'button';
+    panel.insertBefore(wipe, guide);
+    wipe.onclick = async () => {
+      const repo = repoInput.value.trim(), token = tokenInput.value.trim();
+      const dir = dirInput.value.trim().replace(/^\/+|\/+$/g, '');
+      if (!repo || !token) return ask('Enter your repository and token above first.', [['OK']]);
+      if (!await ask("Clear all the What's New notes from the game on GitHub? The version number stays the same.", [['CLEAR NOTES', true], ['CANCEL', false]])) { guide.textContent = ''; return; }
+      guide.textContent = 'Clearing…';
+      wipe.disabled = send.disabled = true;
+      let note;
+      try {
+        const path = (dir ? dir.split('/').map(encodeURIComponent).join('/') + '/' : '') + 'index.html';
+        const res = await fetch('https://api.github.com/repos/' + repo + '/contents/' + path, { cache: 'no-store',
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json' } });
+        if (!res.ok) throw new Error('GitHub said ' + res.status + '.');
+        const text = await res.text(), notes = /^window\.UPDATE_HISTORY = \[[\s\S]*?^\];/m;
+        if (!notes.test(text)) throw new Error('Could not find the notes in that file.');
+        await uploadBuild([['index.html', new Blob([text.replace(notes, () => 'window.UPDATE_HISTORY = [\n];')])]], false, '', '', repo, dir, token);
+        window.UPDATE_HISTORY.length = 0;
+        note = '✓ Notes cleared. GitHub can take a minute or two.';
+      } catch (e) { note = 'Nothing was cleared. ' + e.message; }
+      wipe.disabled = send.disabled = false;
+      await ask(note, [['OK']]);
+      guide.textContent = '';
+    };
     // Stays tappable while waiting on a choice: backing out of the file picker sends no event, so tapping again starts over.
     send.onclick = () => publish();
 
@@ -11836,7 +11879,8 @@ main > .hint{display:none}
     for (let i = 0; i < 3; i++) {
       const m = getComputedStyle(main);
       const room = main.clientHeight - parseFloat(m.paddingTop) - parseFloat(m.paddingBottom);
-      const used = touch.getBoundingClientRect().bottom - head.getBoundingClientRect().top + parseFloat(getComputedStyle(head).marginTop);
+      const manualY = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--jays-handheld-display-y')) || 0;
+      const used = touch.getBoundingClientRect().bottom - (head.getBoundingClientRect().top - manualY) + parseFloat(getComputedStyle(head).marginTop);
       const over = used - room;
       if (over <= 0.5) break;
       /* Close up the space around PAUSE + MENU before shrinking the game. */
@@ -11864,16 +11908,29 @@ html.jays-handheld main>header.edge-fix+.stage::before,html.jays-handheld main>h
 (() => {
   const head = document.querySelector('main>header'), stage = document.querySelector('main .stage');
   if (!head || !stage || !window.ResizeObserver) return;
+  const canvas = stage.querySelector('canvas#game');
   const line = head.appendChild(document.createElement("div"));
   line.id = "edge-line";
   const fit = () => {
+    if (document.documentElement.classList.contains('jays-handheld') && canvas) {
+      const bezel = getComputedStyle(head, '::before');
+      const leftBezel = parseFloat(bezel.borderLeftWidth) || 0;
+      const rightBezel = parseFloat(bezel.borderRightWidth) || 0;
+      const tuning = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--jays-handheld-display-width')) || 0;
+      const width = head.getBoundingClientRect().width - leftBezel - rightBezel + tuning;
+      if (width > 0) canvas.style.setProperty('width', width + 'px', 'important');
+    } else if (canvas) canvas.style.removeProperty('width');
     const gap = (head.offsetWidth - stage.offsetWidth) / 2;
     head.classList.toggle('edge-fix', gap >= 1);
     head.style.setProperty('--edge', Math.max(0, gap - 3) + 'px');
-    head.style.setProperty('--edge-h', (stage.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom) + 'px');
+    head.style.setProperty('--edge-h', (canvas.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom) + 'px');
   };
   const o = new ResizeObserver(fit);
   [head, stage, document.querySelector('main')].forEach(e => o.observe(e));
+  new MutationObserver(fit).observe(head, { childList: true });
+  new MutationObserver(fit).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  window.jaysFitHandheldEdges = fit;
+  fit();
 })();
 </script>
 <style id="handheld-theme-blue" data-no-theme>
@@ -12135,7 +12192,7 @@ main{box-sizing:border-box;width:100%;max-width:none;height:100dvh;max-height:10
 main>header{flex:0 0 auto}
 .stage{flex:0 0 auto;min-height:0;width:auto;margin:0;align-self:center}
 main{container-type:size}
-.stage canvas#game{--chrome:260px;width:min(100cqw,calc((100cqh - var(--chrome)) * 900 / 970));height:auto;max-width:none;max-height:none;border-radius:10px}
+.stage canvas#game{--chrome:260px;width:calc(min(100cqw,calc((100cqh - var(--chrome)) * 900 / 970)) + var(--jays-handheld-display-width,0px));height:auto;max-width:none;max-height:none;border-radius:10px}
 @media(max-height:500px){.stage canvas#game{--chrome:220px}}
 main>div[style*="relative"]{flex:0 0 auto}
 </style>
@@ -12378,8 +12435,8 @@ html.jays-handheld .stage:not(.crt-old):not(.crt-oldbw):not(.crt-broken)::before
 #handheld-screen-divider{
   display:none;
   position:absolute;
-  left:3px;
-  right:3px;
+  left:5%;
+  right:5%;
   bottom:-1px;
   height:1px;
   pointer-events:none;
@@ -12394,9 +12451,19 @@ html.jays-handheld .stage:not(.crt-old):not(.crt-oldbw):not(.crt-broken)::before
   html.jays-handheld main .stage{margin-bottom:20px !important}
   html.jays-handheld #handheld-top-accent{height:10px !important}
   html.jays-handheld #handheld-screen-divider{display:block !important}
-  html.jays-handheld main>header{transform:translateY(9px) !important}
+  html.jays-handheld main>header{transform:translateY(calc(3px + var(--jays-handheld-display-y,0px))) !important}
   /* Keep the stage out of a transformed stacking context so the full-screen home menu stays above the starfield. */
-  html.jays-handheld main .stage{position:relative !important;top:9px !important;transform:none !important;box-shadow:none !important}
+  html.jays-handheld main .stage{position:relative !important;top:calc(3px + var(--jays-handheld-display-y,0px)) !important;transform:none !important;box-shadow:none !important}
+  html.jays-handheld main .stage[data-display-frame-locked="true"]{
+    flex:1 1 var(--jays-handheld-stage-base-height) !important;
+    height:var(--jays-handheld-stage-base-height) !important;
+    min-height:0 !important;
+    overflow:visible !important;
+  }
+  html.jays-handheld main .stage[data-display-frame-locked="true"] canvas#game{
+    align-self:start !important;
+    justify-self:center !important;
+  }
   html.jays-handheld main>header::before{
     left:0;
     right:0;
@@ -12422,11 +12489,10 @@ html.jays-handheld .stage:not(.crt-old):not(.crt-oldbw):not(.crt-broken)::before
       inset calc(-3px - var(--edge)) 0 0 var(--edge-bg,#050b20) !important;
   }
 }
-/* On narrower phones, use the shell's full opening width while preserving screen height. */
+/* On narrower phones, match the shell opening width and preserve the canvas aspect ratio. */
 @media (max-width:400px){
   html.jays-handheld .stage canvas#game{
-    width:100cqw !important;
-    height:calc(100cqh - var(--chrome) + 1px);
+    width:calc(100cqw - 6px + var(--jays-handheld-display-width,0px)) !important;
   }
 }
 </style>
@@ -13065,9 +13131,12 @@ html.jays-handheld.jays-handheld-theme[data-jays-theme="reactive"]{
 #handheld-header-stars{
   display:none;
   position:absolute;
-  inset:3px 3px 0 3px;
-  width:calc(100% - 6px);
-  height:calc(100% - 3px);
+  inset:0 3px 0 3px;
+  left:50%;
+  right:auto;
+  transform:translateX(-50%);
+  width:var(--jays-handheld-display-header-width,calc(100% - 6px));
+  height:100%;
   max-width:none;
   max-height:none;
   border:0 !important;
@@ -13107,6 +13176,87 @@ html.jays-handheld.jays-dotmatrix .stage.dotmatrix::after{
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Crect width='10' height='10' fill='%23909090'/%3E%3Ccircle cx='5' cy='5' r='4.15' fill='%23ffffff'/%3E%3C/svg%3E") 0 0/2px 2px;
 }
 </style>
+<style id="handheld-screen-mode-top-coverage" data-no-theme>
+html.jays-handheld main>header.pentile>#handheld-header-stars{filter:brightness(1.18) contrast(1.04) saturate(1.1)}
+html.jays-handheld main>header.crt-green>#handheld-header-stars,
+html.jays-handheld main>header.crt-green>.stats{filter:grayscale(1) sepia(1) hue-rotate(70deg) saturate(4) contrast(1.15) brightness(1.05)}
+html.jays-handheld main>header.crt-mono>#handheld-header-stars,
+html.jays-handheld main>header.crt-mono>.stats{filter:grayscale(1) contrast(1.18) brightness(1.1)}
+html.jays-handheld main>header.crt-old>#handheld-header-stars,
+html.jays-handheld main>header.crt-old>.stats{filter:contrast(1.14) brightness(1.14) saturate(1.3) drop-shadow(0 0 4px rgba(140,255,170,.55))}
+html.jays-handheld main>header.crt-oldbw>#handheld-header-stars,
+html.jays-handheld main>header.crt-oldbw>.stats{filter:grayscale(1) contrast(1.18) brightness(1.15) drop-shadow(0 0 4px rgba(230,255,240,.6))}
+html.jays-handheld.jays-transparent-borders main>header.crt-old>#handheld-header-stars,
+html.jays-handheld.jays-transparent-borders main>header.crt-old>.stats{filter:contrast(1.14) brightness(1.14) saturate(1.3)}
+html.jays-handheld.jays-transparent-borders main>header.crt-oldbw>#handheld-header-stars,
+html.jays-handheld.jays-transparent-borders main>header.crt-oldbw>.stats{filter:grayscale(1) contrast(1.18) brightness(1.15)}
+html.jays-handheld main>header.crt-on::after,
+html.jays-handheld main>header.pentile::after,
+html.jays-handheld main>header.dotmatrix::after,
+html.jays-handheld main>header.crt-green::after,
+html.jays-handheld main>header.crt-mono::after,
+html.jays-handheld main>header.crt-old::after,
+html.jays-handheld main>header.crt-oldbw::after{
+  content:"";
+  position:absolute;
+  top:0;bottom:0;left:50%;right:auto;
+  transform:translateX(-50%);
+  width:var(--jays-handheld-display-header-width,calc(100% - 6px));
+  height:100%;
+  border-radius:17px 17px 0 0;
+  pointer-events:none;
+  z-index:3;
+  mix-blend-mode:multiply;
+}
+html.jays-handheld main>header.crt-on::after{
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 3px,rgba(0,0,0,.22) 4px,rgba(0,0,0,.22) 5px),radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.42) 100%);
+}
+html.jays-handheld main>header.pentile::after{
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 3px,rgba(0,0,0,.1) 3px,rgba(0,0,0,.1) 4px),radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.42) 100%),repeating-linear-gradient(90deg,rgba(255,96,96,.06) 0 1px,rgba(96,255,96,.06) 1px 2px,rgba(96,128,255,.06) 2px 3px);
+}
+html.jays-handheld main>header.crt-green::after,
+html.jays-handheld main>header.crt-mono::after{
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 2px,rgba(0,0,0,.22) 3px);
+}
+html.jays-handheld main>header.crt-old::after,
+html.jays-handheld main>header.crt-oldbw::after{
+  overflow:hidden;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 2px,rgba(0,0,0,.3) 3px,rgba(0,0,0,.3) 4px),radial-gradient(ellipse at center,rgba(255,255,255,.05) 0%,rgba(0,0,0,0) 45%,rgba(0,0,0,.65) 100%);
+  box-shadow:inset 0 0 70px 18px rgba(0,0,0,.75);
+}
+html.jays-handheld main>header>.crt-glow{
+  left:50%;top:0;transform:translateX(-50%);
+  width:var(--jays-handheld-display-header-width,calc(100% - 6px));
+  height:100%;max-width:none;max-height:none;z-index:1;
+}
+html.jays-handheld main>header.crt-green>.crt-glow{
+  display:block;filter:blur(5px) grayscale(1) sepia(1) hue-rotate(70deg) saturate(5) brightness(1.3);
+}
+html.jays-handheld main>header.crt-mono>.crt-glow{
+  display:block;filter:blur(5px) grayscale(1) brightness(1.35);
+}
+html.jays-handheld main>header>.handheld-header-flicker,
+html.jays-handheld main>header>.crt-roll{
+  position:absolute;top:0;bottom:0;left:50%;right:auto;
+  transform:translateX(-50%);
+  width:var(--jays-handheld-display-header-width,calc(100% - 6px));
+  height:100%;border-radius:17px 17px 0 0;
+  pointer-events:none;
+}
+html.jays-handheld main>header>.handheld-header-flicker{
+  z-index:2;background:#000;opacity:0;
+}
+html.jays-handheld main>header.crt-old>.handheld-header-flicker,
+html.jays-handheld main>header.crt-oldbw>.handheld-header-flicker{
+  animation:crtFlicker .22s steps(2,end) infinite;
+}
+html.jays-handheld main>header.crt-broken>.handheld-header-flicker{
+  animation:crtFlickerHard .37s steps(1,end) infinite;
+}
+html.jays-handheld main>header.crt-broken>.crt-roll{display:block;z-index:2}
+@keyframes hhHeaderBrokenFlicker{0%,100%{opacity:1}7%{opacity:.86}8%{opacity:1}41%{opacity:.78}42%{opacity:.97}43%{opacity:1}58%{opacity:.9}71%{opacity:1}72%{opacity:.6}73%{opacity:.95}74%{opacity:1}88%{opacity:.88}89%{opacity:1}}
+html.jays-handheld main>header.crt-broken>#handheld-header-stars{animation:hhHeaderBrokenFlicker 3.1s steps(1,end) infinite}
+</style>
 <script id="handheld-header-stars-js">
 (() => {
   function initHeaderStars() {
@@ -13125,6 +13275,20 @@ html.jays-handheld.jays-dotmatrix .stage.dotmatrix::after{
     header.insertBefore(cv, header.firstChild);
     const ctx = cv.getContext('2d');
     if (!ctx) return;
+    const glowCv = document.createElement('canvas');
+    glowCv.className = 'crt-glow handheld-header-glow';
+    glowCv.setAttribute('aria-hidden', 'true');
+    header.insertBefore(glowCv, header.querySelector('.stats'));
+    const glowCtx = glowCv.getContext('2d');
+    const flicker = document.createElement('div');
+    flicker.className = 'handheld-header-flicker';
+    flicker.setAttribute('aria-hidden', 'true');
+    header.appendChild(flicker);
+    const roll = document.createElement('div');
+    roll.className = 'crt-roll handheld-header-roll';
+    roll.setAttribute('aria-hidden', 'true');
+    roll.innerHTML = '<i></i><i></i>';
+    header.appendChild(roll);
 
     // Mirror full-screen flashes, warning tints, radial vignettes and fades from canvas#game
     // so the extended header screen reacts as one display while HUD and alert text stay fixed.
@@ -13256,6 +13420,7 @@ html.jays-handheld.jays-dotmatrix .stage.dotmatrix::after{
       dpr = nextDpr;
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
+      if (glowCtx) { glowCv.width = cv.width; glowCv.height = cv.height; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       seed();
     }
@@ -13316,6 +13481,14 @@ html.jays-handheld.jays-dotmatrix .stage.dotmatrix::after{
           }
         }
         ctx.globalAlpha = 1;
+      }
+      if (glowCtx) {
+        if (glowCv.width !== cv.width || glowCv.height !== cv.height) {
+          glowCv.width = cv.width;
+          glowCv.height = cv.height;
+        }
+        glowCtx.clearRect(0, 0, glowCv.width, glowCv.height);
+        glowCtx.drawImage(cv, 0, 0);
       }
     }
 
@@ -13535,6 +13708,58 @@ html.jays-handheld main>header::before{
   }
 }
 </style>
+<style id="handheld-stationary-display-bezel" data-no-theme>
+/* A separate fixed metal lip: calibration moves the display behind this frame. */
+#jays-handheld-fixed-display-bezel{
+  display:none;
+  position:fixed;
+  z-index:4;
+  box-sizing:border-box;
+  pointer-events:none;
+  border:5px solid;
+  border-color:#d8dde5;
+  border-radius:20px 20px 24px 9px;
+  background:transparent;
+  box-shadow:none;
+}
+@media(max-width:599px){
+  html.jays-handheld #jays-handheld-fixed-display-bezel[data-visible="true"]{display:block}
+  html.jays-handheld #jays-handheld-display-calibration-haze[data-visible="true"]{display:block}
+  html.jays-handheld main>header::before,
+  html.jays-handheld main .stage::before{
+    content:none !important;
+    display:none !important;
+  }
+  html.jays-handheld main>header #edge-line{display:none !important}
+}
+#jays-handheld-display-calibration-haze{
+  display:none;
+  position:fixed;
+  z-index:5;
+  box-sizing:border-box;
+  pointer-events:none;
+  border:0;
+  border-radius:0;
+  background:#fff;
+  box-shadow:none;
+}
+/* Subtle even inset shading around the silver display outline; geometry stays fixed. */
+html.jays-handheld main>header::before,
+html.jays-handheld #jays-handheld-fixed-display-bezel{
+  box-shadow:inset 0 0 4px rgba(0,0,0,.22) !important;
+  border-color:#d8dde5 !important;
+}
+html.jays-handheld .stage{box-shadow:none !important}
+html.jays-handheld .stage:not(.crt-old):not(.crt-oldbw):not(.crt-broken)::before{
+  box-shadow:inset 0 0 4px rgba(0,0,0,.22) !important;
+  border-color:#d8dde5 !important;
+}
+html.jays-handheld main>header.edge-fix>#edge-line{
+  box-shadow:none !important;
+  border:0 solid #d8dde5 !important;
+  border-width:0 3px 3px !important;
+}
+</style>
 <style id="handheld-glass-wells" data-no-theme>
 /* Shallow moulded wells around the controls (outline leaves the press shadows alone). */
 html.jays-handheld .touch button:not(:focus-visible),
@@ -13669,3 +13894,465 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
   }, 2400);
 })();
 </script>
+<style id="handheld-stable-vertical-anchor">
+/* Keep handheld centring tied to the stable small viewport, not the changing dynamic viewport. */
+@media (max-width:599px){
+  html.jays-handheld body{
+    height:100vh !important;
+    height:100svh !important;
+  }
+  html.jays-handheld main{
+    height:100vh !important;
+    max-height:100vh !important;
+    height:100svh !important;
+    max-height:100svh !important;
+  }
+}
+</style>
+<style id="handheld-display-calibration-style" data-no-theme>
+  #jays-handheld-display-calibration{
+    position:fixed;inset:0;z-index:2147483000;display:none;align-items:flex-start;justify-content:center;
+    box-sizing:border-box;padding:0 8px;background:transparent;touch-action:none;
+  }
+  #jays-handheld-display-calibration.open{display:flex}
+  #jays-handheld-display-calibration .panel{
+    position:absolute;left:50%;top:var(--jays-handheld-display-calibration-top,50%);transform:translate(-50%,-50%);
+    box-sizing:border-box;width:min(420px,100%);padding:8px;border:2px solid #ff5566;border-radius:14px;pointer-events:auto;
+    background:rgba(58,3,8,.96);color:#ffe3e6;box-shadow:0 12px 36px #000b;
+    display:flex;flex-direction:column;gap:5px;text-align:center;font-family:system-ui,Segoe UI,sans-serif;
+  }
+  #jays-handheld-display-calibration h2{margin:0;color:#ff5566;font-size:14px;letter-spacing:.12em}
+  #jays-handheld-display-calibration p{margin:0;color:#f2c9cd;font-size:11px;line-height:1.2}
+  #jays-handheld-display-calibration .adjustments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #jays-handheld-display-calibration .axis-pair{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
+  #jays-handheld-display-calibration .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #jays-handheld-display-calibration button{
+    box-sizing:border-box;width:100%;min-width:0;height:34px;margin:0;padding:0 7px;
+    border:1px solid #ff5566;border-radius:9px;background:#1a0104;color:#ffe3e6;
+    font:900 11px/1 system-ui,Segoe UI,sans-serif;letter-spacing:.06em;white-space:nowrap;touch-action:manipulation;
+  }
+  #jays-handheld-display-calibration button.primary{background:#d61f33;border-color:#ff8a98;color:#fff}
+  #jays-handheld-display-calibration button.reset{background:#7a0f1c;border-color:#ff5566;color:#fff}
+  #jays-handheld-display-calibration .status{min-height:12px;color:#ffb4bd;font-size:10px;line-height:1.2}
+  #jays-handheld-display-set-toast{
+    position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:2147483001;
+    transform:translateX(-50%);display:none;box-sizing:border-box;max-width:calc(100vw - 24px);
+    padding:8px 12px;border:1px solid #ff5566;border-radius:9px;background:#3a0308;color:#ffe3e6;
+    font:900 11px/1.2 system-ui,Segoe UI,sans-serif;letter-spacing:.08em;text-align:center;pointer-events:none;
+  }
+  #jays-handheld-display-set-toast.show{display:block}
+</style>
+<div id="jays-handheld-display-calibration" aria-hidden="true">
+  <section class="panel" role="dialog" aria-modal="true" aria-label="Adjust handheld display">
+    <h2>ADJUST DISPLAY</h2>
+    <p>Changes preview immediately. Tap SET to keep this position on this phone.</p>
+    <div class="adjustments">
+      <div class="axis-pair">
+        <button type="button" data-axis="width" data-step="-4">NARROWER</button>
+        <button type="button" data-axis="width" data-step="4">WIDER</button>
+      </div>
+      <div class="axis-pair">
+        <button type="button" data-axis="y" data-step="-4">RAISE</button>
+        <button type="button" data-axis="y" data-step="4">LOWER</button>
+      </div>
+      <div class="axis-pair">
+        <button type="button" data-axis="height" data-step="4">TALLER</button>
+        <button type="button" data-axis="height" data-step="-4">SHORTER</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="jays-handheld-display-cancel">CANCEL</button>
+      <button type="button" class="reset" id="jays-handheld-display-reset">RESET</button>
+      <button type="button" class="primary" id="jays-handheld-display-set">SET</button>
+    </div>
+    <div class="status" id="jays-handheld-display-status" role="status" aria-live="polite"></div>
+  </section>
+</div>
+<div id="jays-handheld-display-set-toast" role="status" aria-live="polite">DISPLAY SET ON THIS PHONE</div>
+<script id="handheld-display-calibration-script">
+(() => {
+  const root = document.documentElement;
+  const header = document.querySelector('main>header');
+  const stage = document.querySelector('main .stage');
+  const gameCanvas = document.getElementById('game');
+  const headerCanvas = document.getElementById('handheld-header-stars');
+  const layer = document.getElementById('jays-handheld-display-calibration');
+  const status = document.getElementById('jays-handheld-display-status');
+  const toast = document.getElementById('jays-handheld-display-set-toast');
+  const storeKey = 'jaysHandheldDisplayCalibrationV1';
+  if (!header || !stage || !gameCanvas || !layer || !status || !toast) return;
+  const fixedBezel = document.createElement('div');
+  fixedBezel.id = 'jays-handheld-fixed-display-bezel';
+  fixedBezel.setAttribute('aria-hidden','true');
+  document.body.appendChild(fixedBezel);
+  const calibrationHaze = document.createElement('div');
+  calibrationHaze.id = 'jays-handheld-display-calibration-haze';
+  calibrationHaze.setAttribute('aria-hidden','true');
+  document.body.appendChild(calibrationHaze);
+
+  const isHandheldScreen = () => root.classList.contains('jays-handheld') && matchMedia('(max-width:599px)').matches;
+  const limits = () => ({
+    width: Math.min(80, Math.round((window.innerWidth || 320) * 0.18)),
+    y: Math.min(300, Math.max(80, Math.round((window.innerHeight || 640) * 0.4))),
+    height: Math.min(120, Math.max(40, Math.round((window.innerHeight || 640) * 0.18)))
+  });
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  function boundedState(value) {
+    const lim = limits();
+    const w = Number(value && value.width), y = Number(value && value.y), h = Number(value && value.height);
+    return {
+      width: clamp(Number.isFinite(w) ? Math.round(w) : 0, -lim.width, lim.width),
+      y: clamp(Number.isFinite(y) ? Math.round(y) : 0, -lim.y, lim.y),
+      height: clamp(Number.isFinite(h) ? Math.round(h) : 0, -lim.height, lim.height)
+    };
+  }
+  function loadState() {
+    try { return boundedState(JSON.parse(localStorage.getItem(storeKey) || '{}')); }
+    catch { return {width:0,y:0,height:0}; }
+  }
+  let saved = loadState();
+  let pending = {...saved};
+  let toastTimer = 0;
+  let press = null;
+  let pressTimer = 0;
+  let swallowScreenClickUntil = 0;
+  let swallowNextClick = false;
+  let calibrationPanelPosition = null;
+  let fixedBezelBase = null;
+  let bezelMeasureQueued = false;
+
+  function measureFixedBezel() {
+    if (!isHandheldScreen()) {
+      fixedBezelBase = null;
+      fixedBezel.dataset.visible = 'false';
+      root.style.removeProperty('--jays-handheld-stage-base-height');
+      stage.removeAttribute('data-display-frame-locked');
+      return;
+    }
+    const names = ['--jays-handheld-display-width','--jays-handheld-display-y','--jays-handheld-display-header-width','--jays-handheld-stage-base-height'];
+    const oldVars = names.map(name => [name,root.style.getPropertyValue(name),root.style.getPropertyPriority(name)]);
+    const oldHeight = gameCanvas.style.getPropertyValue('height');
+    const oldHeightPriority = gameCanvas.style.getPropertyPriority('height');
+    const oldWidth = gameCanvas.style.getPropertyValue('width');
+    const oldWidthPriority = gameCanvas.style.getPropertyPriority('width');
+    const oldStageLock = stage.getAttribute('data-display-frame-locked');
+    let measuredStageHeight = 0;
+    try {
+      root.style.setProperty('--jays-handheld-display-width','0px');
+      root.style.setProperty('--jays-handheld-display-y','0px');
+      root.style.removeProperty('--jays-handheld-display-header-width');
+      root.style.removeProperty('--jays-handheld-stage-base-height');
+      stage.removeAttribute('data-display-frame-locked');
+      gameCanvas.style.removeProperty('width');
+      gameCanvas.style.removeProperty('height');
+      window.jaysFitHandheldEdges?.();
+      const headRect = header.getBoundingClientRect();
+      const stageRect = stage.getBoundingClientRect();
+      const canvasRect = gameCanvas.getBoundingClientRect();
+      const frameHeight = canvasRect.bottom - headRect.top;
+      if (headRect.width > 0 && frameHeight > 0) {
+        measuredStageHeight = stageRect.height;
+        fixedBezelBase = {left:headRect.left,top:headRect.top,width:headRect.width,height:frameHeight,stageHeight:measuredStageHeight};
+      }
+    } finally {
+      for (const [name,value,priority] of oldVars) {
+        if (value) root.style.setProperty(name,value,priority);
+        else root.style.removeProperty(name);
+      }
+      if (measuredStageHeight > 0) {
+        root.style.setProperty('--jays-handheld-stage-base-height', `${measuredStageHeight}px`);
+        stage.setAttribute('data-display-frame-locked','true');
+      } else if (oldStageLock !== null) {
+        stage.setAttribute('data-display-frame-locked',oldStageLock);
+      }
+      if (oldHeight) gameCanvas.style.setProperty('height',oldHeight,oldHeightPriority);
+      else gameCanvas.style.removeProperty('height');
+      if (window.jaysFitHandheldEdges) window.jaysFitHandheldEdges();
+      else if (oldWidth) gameCanvas.style.setProperty('width',oldWidth,oldWidthPriority);
+      else gameCanvas.style.removeProperty('width');
+    }
+  }
+  function syncFixedBezel() {
+    if (!isHandheldScreen()) {
+      fixedBezelBase = null;
+      fixedBezel.dataset.visible = 'false';
+      root.style.removeProperty('--jays-handheld-stage-base-height');
+      stage.removeAttribute('data-display-frame-locked');
+      return;
+    }
+    if (!fixedBezelBase) measureFixedBezel();
+    if (!fixedBezelBase) return;
+    fixedBezel.style.left = `${fixedBezelBase.left}px`;
+    fixedBezel.style.top = `${fixedBezelBase.top}px`;
+    fixedBezel.style.width = `${fixedBezelBase.width}px`;
+    fixedBezel.style.height = `${fixedBezelBase.height}px`;
+    fixedBezel.dataset.visible = 'true';
+  }
+  function scheduleFixedBezelMeasure() {
+    if (bezelMeasureQueued) return;
+    bezelMeasureQueued = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      bezelMeasureQueued = false;
+      measureFixedBezel();
+      syncFixedBezel();
+    }));
+  }
+
+  function syncCalibrationHaze() {
+    if (!layer.classList.contains('open') || !isHandheldScreen()) {
+      calibrationHaze.dataset.visible = 'false';
+      return;
+    }
+    const rect = gameCanvas.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const frame = fixedBezelBase;
+    const inset = 5;
+    const left = Math.max(rect.left,stageRect.left,frame ? frame.left + inset : -Infinity);
+    const top = Math.max(rect.top,frame ? frame.top + inset : -Infinity);
+    const right = Math.min(rect.right,stageRect.right,frame ? frame.left + frame.width - inset : Infinity);
+    const bottom = Math.min(rect.bottom,frame ? frame.top + frame.height - inset : Infinity);
+    if (!(right > left && bottom > top)) {
+      calibrationHaze.dataset.visible = 'false';
+      return;
+    }
+    calibrationHaze.style.left = `${left}px`;
+    calibrationHaze.style.top = `${top}px`;
+    calibrationHaze.style.width = `${right - left}px`;
+    calibrationHaze.style.height = `${bottom - top}px`;
+    calibrationHaze.dataset.visible = 'true';
+  }
+
+  function syncCalibrationPanelPosition() {
+    if (!isHandheldScreen()) return;
+    const panel = layer.querySelector('.panel');
+    if (!panel) return;
+    if (layer.classList.contains('open') && Number.isFinite(calibrationPanelPosition)) {
+      layer.style.setProperty('--jays-handheld-display-calibration-top', `${calibrationPanelPosition}px`);
+      return;
+    }
+    const rect = gameCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const panelHalfHeight = layer.classList.contains('open') ? panel.getBoundingClientRect().height / 2 : 0;
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    const desiredCenter = (rect.bottom + viewportHeight) / 2;
+    const minCenter = rect.bottom + panelHalfHeight + 8;
+    const maxCenter = viewportHeight - panelHalfHeight - 8;
+    const center = maxCenter >= minCenter ? clamp(desiredCenter,minCenter,maxCenter) : viewportHeight / 2;
+    if (layer.classList.contains('open')) calibrationPanelPosition = center;
+    layer.style.setProperty('--jays-handheld-display-calibration-top', `${center}px`);
+  }
+
+  function syncHeaderWidth() {
+    if (!isHandheldScreen()) {
+      root.style.removeProperty('--jays-handheld-display-header-width');
+      return;
+    }
+    const width = gameCanvas.getBoundingClientRect().width;
+    if (width > 0) root.style.setProperty('--jays-handheld-display-header-width', `${width}px`);
+  }
+  function syncDisplayHeight() {
+    gameCanvas.style.removeProperty('height');
+    if (!isHandheldScreen()) return;
+    const baseHeight = gameCanvas.getBoundingClientRect().height;
+    if (!(baseHeight > 0)) return;
+    if (pending.height) gameCanvas.style.setProperty('height', `${Math.max(1, baseHeight + pending.height)}px`, 'important');
+  }
+  function applyState(state) {
+    pending = boundedState(state);
+    if (isHandheldScreen()) {
+      root.style.setProperty('--jays-handheld-display-width', `${pending.width}px`);
+      root.style.setProperty('--jays-handheld-display-y', `${pending.y}px`);
+    } else {
+      root.style.removeProperty('--jays-handheld-display-width');
+      root.style.removeProperty('--jays-handheld-display-y');
+    }
+    window.jaysFitHandheldEdges?.();
+    syncDisplayHeight();
+    syncHeaderWidth();
+    syncFixedBezel();
+    syncCalibrationHaze();
+    syncCalibrationPanelPosition();
+    requestAnimationFrame(() => { syncHeaderWidth(); syncFixedBezel(); syncCalibrationHaze(); syncCalibrationPanelPosition(); });
+  }
+  function describeState() {
+    const widthText = `${pending.width > 0 ? '+' : ''}${pending.width}px width`;
+    const heightText = `${pending.height > 0 ? '+' : ''}${pending.height}px height`;
+    const yText = pending.y < 0 ? `raised ${Math.abs(pending.y)}px` : pending.y > 0 ? `lowered ${pending.y}px` : 'vertical position unchanged';
+    status.textContent = `${widthText} · ${heightText} · ${yText}`;
+  }
+  function showPanel() {
+    if (!isHandheldScreen()) return;
+    window.jaysPauseForDisplayCalibration?.();
+    pending = {...saved};
+    calibrationPanelPosition = null;
+    layer.classList.add('open');
+    layer.setAttribute('aria-hidden','false');
+    applyState(pending);
+    describeState();
+    layer.querySelector('[data-axis="width"]')?.focus({preventScroll:true});
+  }
+  function hidePanel(restore) {
+    layer.classList.remove('open');
+    calibrationPanelPosition = null;
+    layer.setAttribute('aria-hidden','true');
+    syncCalibrationHaze();
+    if (restore) applyState(saved);
+  }
+  function cancelPress() {
+    clearTimeout(pressTimer);
+    pressTimer = 0;
+    press = null;
+  }
+  function isScreenSurface(target) {
+    const el = target && target.nodeType === 1 ? target : target && target.parentElement;
+    if (!el || !el.closest) return false;
+    if (!el.closest('main>header, main .stage')) return false;
+    if (el.closest('#jays-handheld-display-calibration,button,a,input,textarea,select,[contenteditable="true"],.toolbar,.touch')) return false;
+    return true;
+  }
+
+  measureFixedBezel();
+  applyState(saved);
+  scheduleFixedBezelMeasure();
+  document.addEventListener('DOMContentLoaded', syncHeaderWidth, {once:true});
+  window.addEventListener('resize', () => {
+    saved = boundedState(saved);
+    if (!layer.classList.contains('open')) pending = {...saved};
+    else pending = boundedState(pending);
+    measureFixedBezel();
+    applyState(layer.classList.contains('open') ? pending : saved);
+    scheduleFixedBezelMeasure();
+  }, {passive:true});
+  window.addEventListener('orientationchange', () => { measureFixedBezel(); applyState(layer.classList.contains('open') ? pending : saved); scheduleFixedBezelMeasure(); }, {passive:true});
+  if (window.ResizeObserver) {
+    const geometryObserver = new ResizeObserver(() => { syncHeaderWidth(); syncFixedBezel(); syncCalibrationHaze(); syncCalibrationPanelPosition(); });
+    geometryObserver.observe(gameCanvas);
+    const keypad = document.querySelector('.touch');
+    if (keypad) geometryObserver.observe(keypad);
+  }
+  new MutationObserver(() => {
+    applyState(layer.classList.contains('open') ? pending : saved);
+  }).observe(root, {attributes:true,attributeFilter:['class']});
+
+  document.addEventListener('pointerdown', event => {
+    if (swallowNextClick) swallowNextClick = false;
+    if (!isHandheldScreen() || layer.classList.contains('open') || event.isPrimary === false) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    if (!isScreenSurface(event.target)) return;
+    cancelPress();
+    press = {id:event.pointerId,x:event.clientX,y:event.clientY,opened:false};
+    pressTimer = setTimeout(() => {
+      if (!press || press.opened) return;
+      press.opened = true;
+      swallowScreenClickUntil = performance.now() + 900;
+      showPanel();
+      try { navigator.vibrate?.(24); } catch {}
+    }, 5000);
+  }, true);
+  document.addEventListener('pointermove', event => {
+    if (!press || press.id !== event.pointerId || press.opened) return;
+    if (Math.hypot(event.clientX - press.x,event.clientY - press.y) > 18) cancelPress();
+  }, true);
+  document.addEventListener('pointerup', event => {
+    if (!press || press.id !== event.pointerId) return;
+    const opened = press.opened;
+    cancelPress();
+    if (opened) {
+      event.preventDefault();
+      swallowNextClick = true;
+    }
+  }, true);
+  document.addEventListener('pointercancel', event => {
+    if (press && press.id === event.pointerId) cancelPress();
+  }, true);
+  document.addEventListener('contextmenu', event => {
+    if (isHandheldScreen() && isScreenSurface(event.target)) event.preventDefault();
+  }, true);
+  document.addEventListener('click', event => {
+    if (swallowNextClick) {
+      swallowNextClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (performance.now() < swallowScreenClickUntil && isScreenSurface(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+
+  layer.addEventListener('click', event => {
+    const adjust = event.target.closest && event.target.closest('[data-axis][data-step]');
+    if (adjust) {
+      const axis = adjust.dataset.axis;
+      const delta = Number(adjust.dataset.step) || 0;
+      const lim = limits();
+      pending = {...pending,[axis]:clamp(pending[axis] + delta,-lim[axis],lim[axis])};
+      applyState({...pending,changedAxis:axis});
+      describeState();
+      return;
+    }
+    if (event.target.closest && event.target.closest('#jays-handheld-display-cancel')) {
+      hidePanel(true);
+      return;
+    }
+    if (event.target.closest && event.target.closest('#jays-handheld-display-reset')) {
+      try { localStorage.removeItem(storeKey); }
+      catch { status.textContent = 'Could not reset; try RESET again.'; return; }
+      saved = {width:0,y:0,height:0};
+      pending = {...saved};
+      applyState(saved);
+      describeState();
+      toast.textContent = 'DISPLAY RESET TO AUTO';
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'),1500);
+      return;
+    }
+    if (event.target.closest && event.target.closest('#jays-handheld-display-set')) {
+      const next = boundedState(pending);
+      try { localStorage.setItem(storeKey,JSON.stringify(next)); }
+      catch { status.textContent = 'Could not save; try SET again.'; return; }
+      saved = next;
+      pending = {...saved};
+      applyState(saved);
+      describeState();
+      toast.textContent = 'DISPLAY SET ON THIS PHONE';
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'),1500);
+    }
+  });
+})();
+</script>
+
+<style id="handheld-recess-style" data-no-theme>
+/* Sunken-screen lip, drawn on the casing around the screen. Nothing is drawn on the glass. */
+#handheld-recess{display:none;position:fixed;z-index:5;pointer-events:none;box-sizing:border-box;border:solid transparent;border-width:5px;border-color:rgba(0,0,0,.48) rgba(0,0,0,.3) rgba(0,0,0,.32) rgba(0,0,0,.42);border-radius:22px 22px 24px 8px;filter:blur(.8px)}
+html.jays-handheld #jays-batt-meter{color:var(--hh-ink,hsl(235 45% 26%)) !important;text-shadow:0 1px 0 rgba(255,255,255,.5),0 -1px 0 rgba(0,0,0,.32) !important}
+html.jays-handheld #handheld-recess{display:block}
+</style>
+<script>
+(() => {
+  const lip = document.createElement('div');
+  lip.id = 'handheld-recess';
+  lip.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(lip);
+  let last = '';
+  function fit() {
+    const head = document.querySelector('main>header'), game = document.getElementById('game');
+    if (head && game && document.documentElement.classList.contains('jays-handheld')) {
+      const h = head.getBoundingClientRect(), g = game.getBoundingClientRect();
+      const left = h.left, right = h.right;
+      const css = `left:${left}px;top:${h.top}px;width:${right - left}px;height:${g.bottom - h.top + 4}px`;
+      if (css !== last) lip.style.cssText = last = css;
+    }
+    
+  }
+  fit();
+  setInterval(fit, 100);
+})();
+</script>
+</body>
+</html>
