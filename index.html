@@ -14354,5 +14354,43 @@ html.jays-handheld #handheld-recess{display:block}
   setInterval(fit, 100);
 })();
 </script>
+<style id="controls-anchor-bottom">
+/* Folded phones, handheld off: spare height goes above the controls, so they sit the same distance from the bottom. */
+@media (max-width:599px){
+  html:not(.jays-handheld) main>div[style*="relative"]{margin-top:auto !important;margin-bottom:32px !important}
+  html:not(.jays-handheld) main.jays-tight-classic>div[style*="relative"]>.toolbar{margin:6px 0 8px !important}
+  html:not(.jays-handheld) main.jays-tight-classic>header{margin-top:16px !important}
+}
+</style>
+<script>
+/* Short screens: shrink the play area just enough to keep every button on screen. */
+(() => {
+  const main = document.querySelector('main'), canvas = document.getElementById('game');
+  const touch = document.querySelector('.touch'), pad = touch.parentElement, head = document.querySelector('main>header');
+  let queued = false;
+  function fit() {
+    queued = false;
+    if (matchMedia('(min-width:600px)').matches || document.documentElement.classList.contains('jays-handheld') || !touch.offsetHeight) return;
+    canvas.style.removeProperty('--chrome');
+    main.classList.remove('jays-tight-classic');
+    for (let i = 0; i < 5; i++) {
+      const m = getComputedStyle(main);
+      const limit = main.getBoundingClientRect().bottom - parseFloat(m.paddingBottom) - 32;
+      const over = touch.getBoundingClientRect().bottom - limit;
+      if (over <= 0.5) break;
+      /* Close up the empty gaps before shrinking the game. */
+      if (!main.classList.contains('jays-tight-classic')) { main.classList.add('jays-tight-classic'); continue; }
+      const room = main.clientHeight - parseFloat(m.paddingTop) - parseFloat(m.paddingBottom);
+      canvas.style.setProperty('--chrome', Math.ceil(room - canvas.clientHeight + over) + 'px', 'important');
+    }
+    window.jaysCentrePlay?.();
+  }
+  const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => requestAnimationFrame(fit)); };
+  if (window.ResizeObserver) { const o = new ResizeObserver(later); [main, head, pad].forEach(e => o.observe(e)); }
+  new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', later);
+  later();
+})();
+</script>
 </body>
 </html>
