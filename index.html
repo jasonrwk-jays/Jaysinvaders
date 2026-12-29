@@ -14499,10 +14499,12 @@ html.jays-handheld #handheld-recess{display:block}
 })();
 </script>
 <style id="screen-fit">
-/* Options: equal space above and below on every phone. */
+/* Keep the Options contents in their existing layout; align only its title with the other screen headers. */
 html #options #options-box{justify-content:center!important;gap:clamp(10px,2.4vh,24px)!important;
   padding-top:calc(16px + env(safe-area-inset-top,0px))!important;padding-bottom:calc(16px + env(safe-area-inset-top,0px))!important}
 html #options #options-box>*{margin-top:0!important;margin-bottom:0!important}
+html #options #options-box::before{content:"";display:block;flex:0 0 auto;height:calc(clamp(22px,5vw,32px)*1.2);zoom:var(--ui-fit,1)}
+html #options #options-box>h2{position:absolute!important;top:max(14px,min(60px,5.7vh))!important;left:50%;margin:0!important;line-height:1.2!important;white-space:nowrap;transform:translateX(-50%)}
 /* Menu text grows on wider phones (1x up to 1.15x). */
 html #options #options-box>*,html .overlay .pause-choices{zoom:var(--ui-fit,1)}
 </style>
