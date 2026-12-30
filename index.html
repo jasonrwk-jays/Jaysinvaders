@@ -12771,9 +12771,7 @@ main > .hint{display:none}
     title.addEventListener('contextmenu', e => e.preventDefault());
   }
   const online = location.protocol.startsWith('http');
-  // The APK WebView is built from a selected HTML source; never redirect it to the release site.
-  const isAndroidWebView = /;\s*wv\b/i.test(navigator.userAgent || '');
-  if (isAndroidWebView) return;
+  // A copy opened from a file on the phone looks to GitHub instead.
   if (!online && !['file:', 'content:'].includes(location.protocol)) return;
   const HOME = online ? '' : 'https://jasonrwk-jays.github.io/Jaysinvaders/';
   let busy = false, fullChecked = false;
@@ -15669,13 +15667,5 @@ html #options #options-box>*,html .overlay .pause-choices{zoom:var(--ui-fit,1)}
   schedule();
 })();
 </script>
-<style id="apk-hiscores-vertical-alignment">
-/* Match the web-install positions for all high-score blocks without changing table internals. */
-@media (max-width:599px){
-  html.jays-apk #hiscores-box>h2{position:relative;top:6px}
-  html.jays-apk #hiscores-box>.hs-box{position:relative;top:12px}
-  html.jays-apk #hiscores-box>.hs-actions{position:relative;top:18px}
-}
-</style>
 </body>
 </html>
