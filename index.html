@@ -21,11 +21,19 @@
 <script>
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
-   2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.74 D";
-// Where to look for updates. Empty means the address the game was loaded from.
+   2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines)
+   3. For a note that should not require a game download, publish/update notes.json beside the game:
+      {"revision":"1","notes":"Your message here"}. Increment revision whenever the message changes. */
+window.UPDATE_VERSION = "0.8.75";
+// Where to look for game updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
+// Optional notes.json URL override. Empty means notes.json beside the configured update URL.
+window.JAYS_NOTES_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.75", "\nGeneral fixes."],
+  ["0.8.74", "\n\nNotes can now be updated independently of the game version.\n"],
+  ["0.8.73 D", "\n\nAudio indicator polish\n\nADVANCED and MODERN use a softer red flash in NORMAL audio mode, without an underline.\n"],
+  ["0.8.71 D", "\n[ Many additions ]\n\nMenu changes\n\nSound changes and additions \n\nGraphical changes and additions.\n\nPlay screen changes\n\nNew selectable soundtracks\n\nVarious other fixes"],
 ];
 /* ============================================ */
 /* Glow switch (developer menu > Tweaks): when off, every canvas shadowBlur is forced to 0. */
@@ -11678,49 +11686,115 @@ main > .hint{display:none}
 })();
 </script>
 <script>
-/* "What's new" popup: shows once on the start screen for each UPDATE_VERSION. */
+/* What's New: game-version history and independently revisioned remote notes. */
 (() => {
   const KEY = 'jaysUpdateSeen';
+  const NOTES_KEY = 'jaysNotesSeen';
   const overlay = document.getElementById('overlay');
   if (!overlay) return;
-  let box = null;
+  let box = null, timer = null, remoteNotes = null, notesReady = false, notesRequest = null;
   const seen = () => { try { return localStorage.getItem(KEY); } catch { return window.UPDATE_VERSION; } };
+  const notesSeen = () => { try { return localStorage.getItem(NOTES_KEY); } catch { return null; } };
   const block = e => { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'Enter' || e.key === 'Escape') close(); };
   function close() {
     const firstTime = seen() === null;
-    try { localStorage.setItem(KEY, window.UPDATE_VERSION); } catch {}
+    const shownNotesRevision = box?.dataset.notesRevision || '';
+    if (seen() !== window.UPDATE_VERSION) {
+      try { localStorage.setItem(KEY, window.UPDATE_VERSION); } catch {}
+    }
+    if (shownNotesRevision) {
+      try { localStorage.setItem(NOTES_KEY, shownNotesRevision); } catch {}
+    }
     removeEventListener('keydown', block, true);
     box?.remove(); box = null;
-    clearInterval(timer);
     window.jaysResetIdle?.();
     window.jaysOfferApp?.(firstTime);
+    ensureTimer();
   }
-  const timer = setInterval(() => {
-    if (box) { window.jaysResetIdle?.(); return; }        // no intro demo behind the message
-    if (seen() === window.UPDATE_VERSION) { clearInterval(timer); return; }
-    if (!overlay.classList.contains('home') || window.jaysMode === 'flashask') return;
-    box = document.createElement('div');
-    box.id = 'whats-new';
-    box.style.cssText = 'position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,11,32,.96)';
-    box.innerHTML = '<div style="max-width:340px;width:100%;max-height:100%;overflow:auto;text-align:center;font:800 16px/1.5 system-ui,Segoe UI,sans-serif;letter-spacing:.06em;color:#dff3ff"><h2 style="margin:0 0 6px">WHAT&#39;S NEW</h2><b></b><p style="white-space:pre-line"></p><button type="button" style="display:block;width:100%;padding:14px;font:900 17px system-ui,Segoe UI,sans-serif;letter-spacing:.08em;color:#dff3ff;background:#10244d;border:2px solid #6fc3ff;border-radius:8px">OK</button></div>';
-    // Every version newer than the last one seen (newest first). A first-time player gets just the latest.
-    const history = window.UPDATE_HISTORY, last = seen();
-    if (!history.length) return;
-    const at = history.findIndex(h => h[0] === last);
-    const missed = history.slice(0, last === null ? 1 : at < 0 ? history.length : at);
-    const list = box.querySelector('p');
-    box.querySelector('b').remove();
-    list.textContent = '';
-    for (const [version, notes] of (missed.length ? missed : history.slice(0, 1))) {
-      const head = document.createElement('b');
-      head.style.cssText = 'display:block;margin-top:12px';
-      head.textContent = 'Version ' + version;
-      list.append(head, notes);
-    }
-    box.querySelector('button').onclick = e => { e.stopPropagation(); close(); };
-    addEventListener('keydown', block, true);
-    document.body.appendChild(box);
-  }, 300);
+  function notesUrl() {
+    let custom = '';
+    try { custom = localStorage.getItem('jaysUpdateUrl') || ''; } catch {}
+    const base = custom || window.JAYS_UPDATE_URL || location.href;
+    return new URL(window.JAYS_NOTES_URL || 'notes.json', base);
+  }
+  async function checkRemoteNotes() {
+    if (notesRequest) return notesRequest;
+    notesRequest = (async () => {
+      let timeout;
+      try {
+        const url = notesUrl();
+        url.searchParams.set('notesRevisionCheck', String(Date.now()));
+        const controller = new AbortController();
+        timeout = setTimeout(() => controller.abort(), 8000);
+        const response = await fetch(url.href, { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) throw new Error('Notes file unavailable');
+        const data = await response.json();
+        const revision = (typeof data?.revision === 'string' || typeof data?.revision === 'number') ? String(data.revision).trim() : '';
+        const notes = typeof data?.notes === 'string' ? data.notes : '';
+        remoteNotes = revision && notes.trim() ? { revision, notes } : null;
+      } catch {
+        remoteNotes = null; // Missing/offline notes.json leaves version-based What's New unchanged.
+      } finally {
+        clearTimeout(timeout);
+        notesReady = true;
+        notesRequest = null;
+        ensureTimer();
+      }
+    })();
+    return notesRequest;
+  }
+  function ensureTimer() {
+    if (timer || !overlay) return;
+    timer = setInterval(() => {
+      if (box) { window.jaysResetIdle?.(); return; }
+      if (!overlay.classList.contains('home') || window.jaysMode === 'flashask') return;
+      const versionPending = seen() !== window.UPDATE_VERSION;
+      const notesPending = !!remoteNotes && notesSeen() !== remoteNotes.revision;
+      if (!versionPending && (!notesReady || !notesPending)) {
+        if (notesReady) { clearInterval(timer); timer = null; }
+        return;
+      }
+      if (!versionPending && !notesPending) return;
+
+      const shownNotes = notesPending ? remoteNotes : null;
+      box = document.createElement('div');
+      box.id = 'whats-new';
+      if (shownNotes) box.dataset.notesRevision = shownNotes.revision;
+      box.style.cssText = 'position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,11,32,.96)';
+      box.innerHTML = '<div style="max-width:340px;width:100%;max-height:100%;overflow:auto;text-align:center;font:800 16px/1.5 system-ui,Segoe UI,sans-serif;letter-spacing:.06em;color:#dff3ff"><h2 style="margin:0 0 6px">WHAT&#39;S NEW</h2><p style="white-space:pre-line"></p><button type="button" style="display:block;width:100%;padding:14px;font:900 17px system-ui,Segoe UI,sans-serif;letter-spacing:.08em;color:#dff3ff;background:#10244d;border:2px solid #6fc3ff;border-radius:8px">OK</button></div>';
+      const list = box.querySelector('p');
+      if (versionPending) {
+        const history = Array.isArray(window.UPDATE_HISTORY) ? window.UPDATE_HISTORY : [];
+        const last = seen();
+        const at = history.findIndex(h => Array.isArray(h) && h[0] === last);
+        const missed = history.slice(0, last === null ? 1 : at < 0 ? history.length : at);
+        for (const [version, notes] of (missed.length ? missed : history.slice(0, 1))) {
+          const head = document.createElement('b');
+          head.style.cssText = 'display:block;margin-top:12px';
+          head.textContent = 'Version ' + version;
+          list.append(head, document.createTextNode(String(notes ?? '')));
+        }
+      }
+      if (shownNotes) {
+        const head = document.createElement('b');
+        head.style.cssText = 'display:block;margin-top:12px';
+        head.textContent = 'MESSAGE';
+        list.append(head, document.createTextNode(shownNotes.notes));
+      }
+      box.querySelector('button').onclick = e => { e.stopPropagation(); close(); };
+      addEventListener('keydown', block, true);
+      document.body.appendChild(box);
+    }, 300);
+  }
+  async function refreshNotes() {
+    if (document.hidden || !overlay.classList.contains('home')) return;
+    await checkRemoteNotes();
+  }
+  ensureTimer();
+  refreshNotes();
+  addEventListener('load', refreshNotes);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { ensureTimer(); refreshNotes(); } });
+  setInterval(refreshNotes, 60000);
 })();
 </script>
 <script>
