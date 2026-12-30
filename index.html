@@ -22,10 +22,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.71 D";
+window.UPDATE_VERSION = "0.8.74 D";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
 window.UPDATE_HISTORY = [
+  ["0.8.74 D", "General fixes"],
 ];
 /* ============================================ */
 /* Glow switch (developer menu > Tweaks): when off, every canvas shadowBlur is forced to 0. */
@@ -805,17 +806,9 @@ html.jays-transparent-borders select {
   const scoresOff = () => devGet('jaysScoreUpdates') === 'off';
   window.jaysDefaultScoreUrl = DB_URL;
   const SHARED_KEY = 'jaysSharedBoard', QUEUE_KEY = 'jaysScoreQueue', SEEDED_KEY = 'jaysScoresSent';
-  const SYNC_STATUS_KEY = 'jaysScoreSyncStatus';
   const readJson = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
-  let syncing = false, syncAgain = false, lastSync = 0;
-  let scoreSyncStatus = { ok: false, message: 'Not synced yet', pending: 0, time: 0 };
-  function setScoreSyncStatus(ok, message) {
-    scoreSyncStatus = { ok, message, pending: (readJson(QUEUE_KEY) || []).length, time: Date.now() };
-    writeJson(SYNC_STATUS_KEY, scoreSyncStatus);
-    window.jaysScoreSyncStatus = scoreSyncStatus;
-    if (!ok) console.warn('[Jays Invaders] Online high-score sync:', message, 'Pending:', scoreSyncStatus.pending);
-  }
+  let syncing = false, syncAgain = false;
 
   // Shared table (plus any scores still waiting to be sent). Before the first download, this phone's own table.
   function loadBoard() {
@@ -853,8 +846,6 @@ html.jays-transparent-borders select {
     if (scoresOff()) return;
     if (syncing) { syncAgain = true; return; }
     syncing = true;
-    lastSync = Date.now();
-    let failure = '';
     try {
       // Queue this phone's existing local records once; failed uploads remain queued.
       if (!readJson(SEEDED_KEY)) {
@@ -869,7 +860,6 @@ html.jays-transparent-borders select {
           writeJson(QUEUE_KEY, (readJson(QUEUE_KEY) || []).filter(r => r.id !== row.id));
           continue;
         }
-        const detail = await put.text().catch(() => '');
         // If an earlier attempt reached Firebase, verify that the exact record exists.
         const check = await request(path);
         if (check.ok) {
@@ -879,21 +869,17 @@ html.jays-transparent-borders select {
             continue;
           }
         }
-        failure = 'Firebase rejected score upload (' + put.status + ')' + (detail ? ': ' + detail.slice(0, 240) : '');
         break;
       }
       const res = await request('/scores.json?orderBy=%22score%22&limitToLast=10');
       if (!res.ok) {
-        const detail = await res.text().catch(() => '');
-        throw new Error('Firebase score download failed (' + res.status + ')' + (detail ? ': ' + detail.slice(0, 240) : ''));
+        throw new Error('Firebase score download failed (' + res.status + ')');
       }
       const data = await res.json();
       writeJson(SHARED_KEY, Object.entries(data || {}).map(([id, r]) => ({ id, name: r.name, score: r.score, wave: r.wave })));
       showScores();
-      if (failure) setScoreSyncStatus(false, failure);
-      else setScoreSyncStatus(true, 'Scores synced successfully');
-    } catch (err) {
-      setScoreSyncStatus(false, err?.message || String(err));
+    } catch {
+      // Transient failures are isolated; any queued score remains for a later sync attempt.
     } finally {
       syncing = false;
       if (syncAgain) { syncAgain = false; syncScores(); }
@@ -1473,6 +1459,13 @@ html.jays-transparent-borders select {
     const hlp = ac.createBiquadFilter(); hlp.type = 'lowpass'; hlp.frequency.value = 320;
     o1.connect(hlp); o2.connect(hlp); hlp.connect(hum); hum.connect(limiter); o1.start(); o2.start();
     speaker.hum = hum;
+    // Music that skips the filter: straight out on Normal, through the broken speaker on Broken.
+    // 0.69 offsets the limiter's make-up gain, so it sits at the same level as before.
+    speaker.bypassIn = ac.createGain();
+    speaker.bypassDirect = ac.createGain();
+    speaker.bypassBroken = ac.createGain(); speaker.bypassBroken.gain.value = 0;
+    speaker.bypassIn.connect(speaker.bypassDirect); speaker.bypassDirect.connect(ac.destination);
+    speaker.bypassIn.connect(speaker.bypassBroken); speaker.bypassBroken.connect(speaker.in);
     applySoundMode();
   }
   function applySoundMode() {
@@ -1482,6 +1475,8 @@ html.jays-transparent-borders select {
     const t = ac.currentTime;
     speaker.dry.gain.setTargetAtTime(broken ? 0 : 1, t, 0.03);
     speaker.wet.gain.setTargetAtTime(broken ? 0.85 : 0, t, 0.03);
+    speaker.bypassDirect.gain.setTargetAtTime(broken ? 0 : 1, t, 0.03);
+    speaker.bypassBroken.gain.setTargetAtTime(broken ? 0.69 : 0, t, 0.03);
     speaker.crackle.gain.setTargetAtTime(broken ? 0.16 * getSoundEffectVolumeMultiplier('master') : 0, t, 0.05);
     speaker.hum.gain.setTargetAtTime(broken ? 0.022 * getSoundEffectVolumeMultiplier('master') : 0, t, 0.1);
     clearInterval(speaker.timer);
@@ -1766,7 +1761,8 @@ html.jays-transparent-borders select {
   const MUSIC_MODE_VOLUME_KEYS = Object.freeze({
     retro: 'jaysInvadersMusicVolumeRetro',
     advanced: 'jaysInvadersMusicVolumeAdvanced',
-    standard: 'jaysInvadersMusicVolumeModern'
+    standard: 'jaysInvadersMusicVolumeModern',
+    modernIntroRepeat: 'jaysInvadersModernIntroRepeatVolume'
   });
   const MUSIC_MODE_VOLUME_MIN = 0, MUSIC_MODE_VOLUME_MAX = 150, MUSIC_MODE_VOLUME_DEFAULT = 100;
   function loadMusicModeVolume(mode) {
@@ -1784,7 +1780,8 @@ html.jays-transparent-borders select {
   const musicModeVolumes = {
     retro: loadMusicModeVolume('retro'),
     advanced: loadMusicModeVolume('advanced'),
-    standard: loadMusicModeVolume('standard')
+    standard: loadMusicModeVolume('standard'),
+    modernIntroRepeat: loadMusicModeVolume('modernIntroRepeat')
   };
   function getMusicModeVolume(mode) {
     return Object.prototype.hasOwnProperty.call(musicModeVolumes, mode)
@@ -1877,9 +1874,9 @@ html.jays-transparent-borders select {
     scheduleMusicNote(audio, frequency, when, duration, volume, type, outputBus, gainMultiplier);
   }
 
-  function scheduleRetroGameplayMusic(audio, step) {
-    // Retro uses the original gameplay melody/bass loop.
-    const retroGainMultiplier = getMusicModeVolumeMultiplier('retro');
+  function scheduleRetroGameplayMusic(audio, step, volumeMode = 'retro') {
+    // Retro uses the original gameplay melody/bass loop; fallback can retain the NORMAL music level.
+    const retroGainMultiplier = getMusicModeVolumeMultiplier(volumeMode);
     const root = 110 * (game.wave > 4 ? 2 : 1);
     const melodyNote = music.melody[step % music.melody.length];
     scheduleMusicNote(audio, 220 * Math.pow(2, melodyNote / 12), music.nextTime, 0.19, 0.005, 'triangle', null, retroGainMultiplier);
@@ -2040,6 +2037,8 @@ html.jays-transparent-borders select {
   const ADVANCED_OPENING_LOOP_END_SECONDS = 6.2;
   const ADVANCED_OPENING_LOOP_REPEATS_DEFAULT = 6;
   const ADVANCED_TRANSITION_SECONDS = 0.12;
+  // The opening is recorded about 3 dB under the main section, so lift it to match.
+  const ADVANCED_OPENING_BOOST = 1.41;
   const ADVANCED_OPENING_LOOP_REPEATS_KEY = 'jaysAdvancedIntroLoops';
   function getAdvancedIntroLoops() {
     try {
@@ -2075,22 +2074,93 @@ html.jays-transparent-borders select {
     try { return localStorage.getItem('jaysAdvancedAudioTestBypass') !== 'off'; } catch { return true; }
   })();
   let advancedBypassBus = null;
+  let advancedBypassSetupAttempted = false;
+  let advancedBypassFailedThisRun = false;
+  let advancedBypassWarningShown = false;
+  const ADVANCED_BYPASS_FAILURE_NOTICE_KEY = 'jaysAdvancedAudioBypassFailureNotice';
+  function refreshAdvancedBypassMenuIndicator() {
+    const mode = window.jaysOptions?.music;
+    const modeName = document.querySelector('#options [data-opt="music"] .jays-audio-mode-name');
+    modeName?.classList.toggle('jays-audio-fallback-pulse', !advancedMusicTestBypass && (mode === 'advanced' || mode === 'standard'));
+  }
+  window.jaysIsAdvancedAudioFallbackActive = () => !advancedMusicTestBypass;
+  window.jaysRefreshAdvancedAudioFallbackIndicator = refreshAdvancedBypassMenuIndicator;
   let musicRampTarget = 1;
   let musicRampEnd = 0;
   const advancedMusicSources = new Set();
+  function showAdvancedBypassWarning() {
+    if (advancedBypassWarningShown) return;
+    let alreadyWarned = false;
+    try { alreadyWarned = localStorage.getItem(ADVANCED_BYPASS_FAILURE_NOTICE_KEY) === 'shown'; } catch {}
+    advancedBypassWarningShown = true;
+    if (alreadyWarned) return;
+    try { localStorage.setItem(ADVANCED_BYPASS_FAILURE_NOTICE_KEY, 'shown'); } catch {}
+    const shade = document.createElement('div');
+    shade.setAttribute('role', 'dialog');
+    shade.setAttribute('aria-modal', 'true');
+    shade.setAttribute('aria-label', 'Audio bypass unavailable');
+    shade.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:rgba(0,0,0,.88);color:#ffe3e6;font:14px/1.45 monospace';
+    const card = document.createElement('div');
+    card.style.cssText = 'box-sizing:border-box;width:min(100%,380px);padding:20px;background:#3a0308;border:2px solid #ff5566;border-radius:12px;box-shadow:0 8px 32px #000;text-align:center';
+    const warning = document.createElement('div');
+    warning.textContent = 'Audio bypass unavailable. Switching to NORMAL audio.';
+    warning.style.cssText = 'font:bold 16px/1.4 monospace;margin:0 0 10px';
+    const detail = document.createElement('div');
+    detail.textContent = 'Music audio quality may be reduced.';
+    detail.style.cssText = 'font:14px/1.4 monospace;margin:0 0 6px';
+    const normalize = document.createElement('div');
+    normalize.textContent = 'Trying to normalize.';
+    normalize.style.cssText = 'font:14px/1.4 monospace;margin:0 0 16px';
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.textContent = 'OK';
+    dismiss.style.cssText = 'display:block;width:100%;padding:12px;color:#ffe3e6;background:#7a0f1c;border:1px solid #ff8894;border-radius:8px;font:bold 15px monospace';
+    dismiss.onclick = () => shade.remove();
+    card.append(warning, detail, normalize, dismiss);
+    shade.appendChild(card);
+    document.body.appendChild(shade);
+    dismiss.focus({preventScroll: true});
+  }
+  function clearAdvancedBypassWarningState() {
+    advancedBypassWarningShown = false;
+    advancedBypassFailedThisRun = false;
+    try { localStorage.removeItem(ADVANCED_BYPASS_FAILURE_NOTICE_KEY); } catch {}
+    refreshAdvancedBypassMenuIndicator();
+  }
+  function disableAdvancedBypassAfterFailure() {
+    advancedBypassFailedThisRun = true;
+    advancedMusicTestBypass = false;
+    // Keep the saved preference unchanged so a fresh app launch can retry the bypass.
+    showAdvancedBypassWarning();
+    refreshAdvancedBypassMenuIndicator();
+  }
   function advancedMusicOutputBus(audio) {
     if (!advancedMusicTestBypass) return musicBus(audio);
     if (!advancedBypassBus || advancedBypassBus.context !== audio) {
-      advancedBypassBus = audio.createGain();
-      const sharedMusicBus = audioState.musicBus?.context === audio ? audioState.musicBus : null;
-      const now = audio.currentTime;
-      const fadeActive = musicRampEnd > now;
-      advancedBypassBus.gain.setValueAtTime(
-        fadeActive && sharedMusicBus ? sharedMusicBus.gain.value : musicRampTarget, now
-      );
-      if (fadeActive) advancedBypassBus.gain.linearRampToValueAtTime(musicRampTarget, musicRampEnd);
-      // Bypass path: skip the shared master gain, compressor, makeup and safety stages.
-      advancedBypassBus.connect(audio.destination);
+      if (advancedBypassSetupAttempted) {
+        disableAdvancedBypassAfterFailure();
+        return musicBus(audio);
+      }
+      advancedBypassSetupAttempted = true;
+      let bypassBus = null;
+      try {
+        bypassBus = audio.createGain();
+        const sharedMusicBus = audioState.musicBus?.context === audio ? audioState.musicBus : null;
+        const now = audio.currentTime;
+        const fadeActive = musicRampEnd > now;
+        bypassBus.gain.setValueAtTime(
+          fadeActive && sharedMusicBus ? sharedMusicBus.gain.value : musicRampTarget, now
+        );
+        if (fadeActive) bypassBus.gain.linearRampToValueAtTime(musicRampTarget, musicRampEnd);
+        // Bypass path: skip the shared master gain, compressor, makeup and safety stages.
+        bypassBus.connect(speaker.bypassIn || audio.destination);
+        advancedBypassBus = bypassBus;
+      } catch {
+        try { bypassBus?.disconnect(); } catch {}
+        advancedBypassBus = null;
+        disableAdvancedBypassAfterFailure();
+        return musicBus(audio);
+      }
     }
     return advancedBypassBus;
   }
@@ -2105,19 +2175,24 @@ html.jays-transparent-borders select {
         source.loopStart = Math.min(ADVANCED_OPENING_LOOP_START_SECONDS, buffer.duration - 0.01);
         source.loopEnd = Math.min(ADVANCED_OPENING_LOOP_END_SECONDS, buffer.duration);
       }
+      const outputBus = advancedMusicOutputBus(audio);
       const level = ADVANCED_MUSIC_GAIN * getMusicModeVolumeMultiplier('standard') * (advancedMusicTestBypass ? ADVANCED_BYPASS_MASTER_COMPENSATION : 1);
+      const openingLevel = level * ADVANCED_OPENING_BOOST * (loop ? getMusicModeVolumeMultiplier('modernIntroRepeat') : 1);
       if (options.fadeIn) {
+        // The main section starts with a quieter 2.5 s build, so ease the lift off after it.
         gain.gain.setValueAtTime(0, when);
-        gain.gain.linearRampToValueAtTime(level, when + ADVANCED_TRANSITION_SECONDS);
+        gain.gain.linearRampToValueAtTime(openingLevel, when + ADVANCED_TRANSITION_SECONDS);
+        gain.gain.setValueAtTime(openingLevel, when + 2.25);
+        gain.gain.linearRampToValueAtTime(level, when + 2.75);
       } else {
-        gain.gain.setValueAtTime(level, when);
+        gain.gain.setValueAtTime(loop ? openingLevel : level, when);
       }
       if (options.fadeOutStart !== undefined) {
-        gain.gain.setValueAtTime(level, options.fadeOutStart);
+        gain.gain.setValueAtTime(openingLevel, options.fadeOutStart);
         gain.gain.linearRampToValueAtTime(0, options.endTime);
       }
       source.connect(gain);
-      gain.connect(advancedMusicOutputBus(audio));
+      gain.connect(outputBus);
       const entry = { source, gain };
       advancedMusicSources.add(entry);
       source.onended = () => {
@@ -2126,6 +2201,7 @@ html.jays-transparent-borders select {
         advancedMusicSources.delete(entry);
       };
       source.start(when, 0, duration);
+      if (advancedMusicTestBypass) clearAdvancedBypassWarningState();
       return entry;
     } catch {
       try { source?.disconnect(); } catch {}
@@ -2172,6 +2248,18 @@ html.jays-transparent-borders select {
       } catch { try { source.stop(now + 0.04); } catch {} }
     }
   }
+  function handleAdvancedMusicDecodeFailure(audio) {
+    const bypassFailed = advancedMusicTestBypass;
+    advancedMusicDecodeFailed = true;
+    advancedMusicDecodePromise = null;
+    advancedMusicWanted = false;
+    if (bypassFailed) disableAdvancedBypassAfterFailure();
+    if (audioState.context === audio && game.mode === 'playing' && window.jaysOptions.music === 'standard') {
+      // Skip the failed decoded-track path and resume with the regular NORMAL music scheduler.
+      music.nextTime = audio.currentTime + 0.025;
+      scheduleMusic();
+    }
+  }
   function setAdvancedGameplayBuffer(audio, wanted) {
     advancedMusicWanted = wanted;
     if (!wanted) { stopAdvancedGameplayBuffer(); return; }
@@ -2191,18 +2279,16 @@ html.jays-transparent-borders select {
         advancedMainBuffer = mainBuffer;
         advancedMusicDecodePromise = null;
         if (advancedMusicWanted && audioState.context === audio) startAdvancedGameplayBuffer(audio);
-      }).catch(() => {
-        advancedMusicDecodeFailed = true;
-        advancedMusicDecodePromise = null;
-      });
-    } catch { advancedMusicDecodeFailed = true; }
+      }).catch(() => handleAdvancedMusicDecodeFailure(audio));
+    } catch { handleAdvancedMusicDecodeFailure(audio); }
   }
 
   function setAdvancedAudioTestBypass(bypass) {
-    const next = Boolean(bypass);
+    const next = Boolean(bypass) && !advancedBypassFailedThisRun;
     if (next === advancedMusicTestBypass) return next;
     const wasWanted = advancedMusicWanted;
     advancedMusicTestBypass = next;
+    refreshAdvancedBypassMenuIndicator();
     try { localStorage.setItem('jaysAdvancedAudioTestBypass', next ? 'on' : 'off'); } catch {}
     if (wasWanted) {
       stopAdvancedGameplayBuffer();
@@ -2229,7 +2315,7 @@ html.jays-transparent-borders select {
       stopAdvancedGameplayBuffer();
       return;
     }
-    const modernLoopedIntroOverride = inGame && musicMode === 'standard' &&
+    const modernLoopedIntroOverride = inGame && musicMode === 'standard' && !advancedMusicDecodeFailed &&
       !chase && rush.state !== 'retreat' && rush.state !== 'rush';
     if (modernLoopedIntroOverride) {
       music.nextTime = audio.currentTime + 0.04;
@@ -2249,7 +2335,7 @@ html.jays-transparent-borders select {
       if (onMenu) {
         scheduleOriginalThemeMusic(audio, step);
       } else {
-        scheduleRetroGameplayMusic(audio, step);
+        scheduleRetroGameplayMusic(audio, step, musicMode);
       }
     }
   }
@@ -11125,7 +11211,18 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
       }
       const lbl = { theme: 'THEME', handheld: 'HANDHELD MODE', crt: 'SCREEN', music: 'MUSIC', speech: 'SPEECH', sound: 'SOUND', rumble: 'RUMBLE' }[opt];
       if (opt === 'handheld') b.innerHTML = '<span class="hh-cap">HANDHELD MODE</span>' + b.textContent;
-      else if (opt === 'music') b.innerHTML = '<span class="hh-cap">IN GAME</span>' + lbl + ': ' + b.textContent;
+      else if (opt === 'music') {
+        const modeName = document.createElement('span');
+        modeName.className = 'jays-audio-mode-name';
+        modeName.textContent = b.textContent;
+        const mode = window.jaysOptions.music;
+        const fallbackActive = window.jaysIsAdvancedAudioFallbackActive?.() === true && (mode === 'advanced' || mode === 'standard');
+        modeName.classList.toggle('jays-audio-fallback-pulse', fallbackActive);
+        const cap = document.createElement('span');
+        cap.className = 'hh-cap';
+        cap.textContent = 'IN GAME';
+        b.replaceChildren(cap, document.createTextNode(lbl + ': '), modeName);
+      }
       else if (lbl) b.textContent = lbl + ': ' + b.textContent;
     });
   }
@@ -11752,7 +11849,7 @@ main > .hint{display:none}
     };
     const collectMusicVolumes = () => {
       const out = {};
-      for (const mode of ['retro', 'advanced', 'standard']) {
+      for (const mode of ['retro', 'advanced', 'standard', 'modernIntroRepeat']) {
         try { out[mode] = window.jaysGetMusicModeVolume?.(mode) ?? 100; } catch { out[mode] = 100; }
       }
       return out;
@@ -11858,7 +11955,7 @@ main > .hint{display:none}
           } catch {}
         }
         if (data.musicVolumes && typeof data.musicVolumes === 'object') {
-          for (const mode of ['retro', 'advanced', 'standard']) {
+          for (const mode of ['retro', 'advanced', 'standard', 'modernIntroRepeat']) {
             if (Number.isFinite(data.musicVolumes[mode])) window.jaysSetMusicModeVolume?.(mode, data.musicVolumes[mode]);
           }
         }
@@ -12244,7 +12341,29 @@ main > .hint{display:none}
       }, true);
     };
     const volumeSliders = [];
-    add('div', 'MUSIC VOLUMES', 'font-weight:bold;margin:16px 0 6px');
+    const modernIntroRepeatRow = add('div', '', 'margin:8px 0 12px');
+    modernIntroRepeatRow.dataset.devLayoutItemId = 'modern-intro-repeat-volume';
+    const modernIntroRepeatHeading = add('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px', modernIntroRepeatRow);
+    add('span', 'MODERN INTRO REPEAT VOLUME', 'font-weight:bold;font-size:13px', modernIntroRepeatHeading);
+    const modernIntroRepeatValue = add('span', '', 'font:12px monospace;opacity:.9', modernIntroRepeatHeading);
+    const modernIntroRepeatSlider = add('input', '', 'box-sizing:border-box;width:100%;accent-color:#ff5566;margin:0', modernIntroRepeatRow);
+    modernIntroRepeatSlider.type = 'range'; modernIntroRepeatSlider.min = '0'; modernIntroRepeatSlider.max = '150'; modernIntroRepeatSlider.step = '1';
+    modernIntroRepeatSlider.value = window.jaysGetMusicModeVolume('modernIntroRepeat');
+    volumeSliders.push(modernIntroRepeatSlider);
+    modernIntroRepeatSlider.setAttribute('aria-label', 'Modern music intro-repeat volume');
+    guardVolumeSliderTouch(modernIntroRepeatSlider);
+    const paintModernIntroRepeatVolume = () => { modernIntroRepeatValue.textContent = modernIntroRepeatSlider.value + '%'; };
+    paintModernIntroRepeatVolume();
+    modernIntroRepeatSlider.addEventListener('input', () => {
+      modernIntroRepeatSlider.value = window.jaysSetMusicModeVolume('modernIntroRepeat', modernIntroRepeatSlider.value);
+      paintModernIntroRepeatVolume();
+    });
+    resetVolumeSliders.push(() => {
+      modernIntroRepeatSlider.value = window.jaysSetMusicModeVolume('modernIntroRepeat', 100);
+      paintModernIntroRepeatVolume();
+    });
+    add('div', 'Changes only the repeated opening of Modern gameplay music; the main section keeps its normal Modern level.', 'font-size:12px;opacity:.8');
+    add('div', 'MUSIC VOLUMES', 'font-weight:bold;margin:20px 0 6px;padding-top:12px;border-top:1px solid #ff5566');
     for (const [label, mode] of [['RETRO', 'retro'], ['ADVANCED', 'advanced'], ['MODERN', 'standard']]) {
       const volumeRow = add('div', '', 'margin:8px 0 12px');
       const volumeHeading = add('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px', volumeRow);
@@ -12429,8 +12548,8 @@ main > .hint{display:none}
     const builtInDevSettingsLayout = {
   "version": 2,
   "sections": [
-    "section-updates-and-hi-scores",
     "section-version-and-what-s-new",
+    "section-updates-and-hi-scores",
     "section-test-modes",
     "section-tweaks",
     "section-export-and-import"
@@ -12472,8 +12591,9 @@ main > .hint{display:none}
       "setting-027",
       "setting-028",
       "setting-029",
-      "setting-030",
       "setting-031",
+      "setting-030",
+      "modern-intro-repeat-volume",
       "setting-032",
       "setting-033",
       "setting-034",
@@ -12695,7 +12815,7 @@ main > .hint{display:none}
     const close = add('button', 'CLOSE', BUTTON + 'background:#7a0f1c;width:100%;margin-top:16px');
     close.type = 'button';
     const closeDevMenuNow = () => { clearInterval(idle); box.remove(); window.jaysFadeInMusic?.(); };
-    const volumeSettingsAreDefault = () => volumeSliders.length === 7 && volumeSliders.every(slider => Number(slider.value) === 100);
+    const volumeSettingsAreDefault = () => volumeSliders.length === 8 && volumeSliders.every(slider => Number(slider.value) === 100);
     let volumeExitPrompt = null;
     const showVolumeExitPrompt = afterClose => {
       if (volumeExitPrompt?.isConnected) return;
@@ -12712,7 +12832,7 @@ main > .hint{display:none}
       warning.style.cssText = 'font:bold 16px/1.4 monospace;text-align:center;margin:0 0 14px';
       card.appendChild(warning);
       const help = document.createElement('div');
-      help.textContent = 'Choose whether to stay, keep the changed volumes, or reset all seven volumes before closing.';
+      help.textContent = 'Choose whether to stay, keep the changed volumes, or reset all eight volumes before closing.';
       help.style.cssText = 'font-size:12px;opacity:.9;text-align:center;margin-bottom:14px';
       card.appendChild(help);
       const dismiss = () => { shade.remove(); volumeExitPrompt = null; };
@@ -13917,6 +14037,12 @@ html.jays-handheld #handheld-top-accent{
 <style id="handheld-case-themes" data-no-theme>
 /* Compact two-line labels for Handheld and the in-game Music option. */
 #options [data-opt="handheld"],#options [data-opt="music"]{line-height:1.15;padding-top:3px;padding-bottom:3px;white-space:nowrap}
+/* NORMAL audio indicator: a softer coral-red flash on the mode word, once every 3 seconds. */
+@keyframes jaysAudioFallbackPulse{
+  0%,30%{color:#e86b75;text-shadow:0 0 5px rgba(232,107,117,.6)}
+  31%,100%{color:inherit;text-shadow:none}
+}
+#options .jays-audio-mode-name.jays-audio-fallback-pulse{display:inline-block;text-decoration:none;animation:jaysAudioFallbackPulse 3s steps(1,end) infinite}
 .hh-cap{display:block;font-size:9px;line-height:1.1;letter-spacing:.2em;opacity:.75}
 #options .opt-row button[data-opt="crt"]:disabled{opacity:.52;cursor:not-allowed;filter:grayscale(.25)}
 /* Theme-matched matte-plastic handheld casings (only when HANDHELD MODE is FOLLOW THEME). */
