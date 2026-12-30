@@ -22,11 +22,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.72 D";
+window.UPDATE_VERSION = "0.8.71 D";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
 window.UPDATE_HISTORY = [
-  ["0.8.72 D", "\n"],
+  ["0.8.71 D", "\n[ Many additions ]\n\nMenu changes\n\nSound changes and additions \n\nGraphical changes and additions.\n\nPlay screen changes\n\nNew selectable soundtracks\n\nVarious other fixes"],
 ];
 /* ============================================ */
 /* Glow switch (developer menu > Tweaks): when off, every canvas shadowBlur is forced to 0. */
@@ -15667,5 +15667,12 @@ html #options #options-box>*,html .overlay .pause-choices{zoom:var(--ui-fit,1)}
   schedule();
 })();
 </script>
+<style id="apk-hiscores-vertical-alignment">
+/* Match the web-installed high-score screen on APK phones without changing the table layout. */
+@media (max-width:599px){
+  html.jays-apk #hiscores-box>h2{position:relative;top:4px}
+  html.jays-apk #hiscores-box>.hs-box{position:relative;top:8px}
+}
+</style>
 </body>
 </html>
