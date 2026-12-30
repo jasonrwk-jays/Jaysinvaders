@@ -15588,6 +15588,11 @@ html #options #options-box>h2{position:absolute!important;top:max(14px,min(60px,
 }
 /* Menu text grows on wider phones (1x up to 1.15x). */
 html #options #options-box>*,html .overlay .pause-choices{zoom:var(--ui-fit,1)}
+/* Folded: centre the two Options buttons between the table and the true bottom of the screen. */
+@media (max-width:599px){
+  html #options #options-box>.opt-actions{position:relative;top:calc(env(safe-area-inset-bottom,0px) / 2)}
+  html.jays-apk #options #options-box>.opt-actions{top:12px}
+}
 </style>
 <script>
 (()=>{
