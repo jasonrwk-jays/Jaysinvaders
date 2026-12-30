@@ -13009,6 +13009,8 @@ html.jays-handheld.jays-handheld-theme[data-jays-theme="blue"]{
 /* The APK viewer reports no safe-area margins, so add them on folded phone screens. */
 @media (max-width:599px){html.jays-apk.jays-handheld main{padding-top:43px !important;padding-bottom:82px !important}
   html.jays-apk.jays-handheld #handheld-top-accent{top:41px !important}}
+/* Options: give the APK the same top and bottom space as the fullscreen web install. */
+@media (max-width:599px){html.jays-apk #options #options-box{padding-top:54px !important;padding-bottom:24px !important}}
 </style>
 <script>
 (() => {
