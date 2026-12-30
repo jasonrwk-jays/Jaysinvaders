@@ -22,10 +22,11 @@
 /* ===== UPDATE DETAILS: for each update =====
    1. change UPDATE_VERSION
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines) */
-window.UPDATE_VERSION = "0.8.71 D";
+window.UPDATE_VERSION = "0.8.72 D";
 // Where to look for updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
 window.UPDATE_HISTORY = [
+  ["0.8.72 D", "\n"],
 ];
 /* ============================================ */
 /* Glow switch (developer menu > Tweaks): when off, every canvas shadowBlur is forced to 0. */
@@ -11670,87 +11671,18 @@ main > .hint{display:none}
     clearTimeout(hide);
     hide = setTimeout(() => note.remove(), 2500);
   };
-  // Make a copy of the game file with the saved URLs written into it and the next version number.
-  const nextVersion = v => v.replace(/(\d+)(?=\D*$)/, n => Number(n) + 1);
-  async function buildGame(version, notes, chosen) {
-      let text;
-      if (chosen) text = await chosen.text();
-      else {
-        const res = await fetch(location.pathname + '?download=' + Date.now(), { cache: 'no-store' });
-        if (!res.ok) throw new Error();
-        text = await res.text();
-      }
-      const quoted = value => JSON.stringify(value).replace(/</g, '\\u003c');
-      const swap = (pattern, make) => {
-        if (!pattern.test(text)) throw new Error();
-        text = text.replace(pattern, make);
-      };
-      const next = version || nextVersion(window.UPDATE_VERSION);
-      swap(/^window\.UPDATE_VERSION = "([^"]*)";/m, () => 'window.UPDATE_VERSION = ' + quoted(next) + ';');
-      if (window.jaysClearNotes) swap(/^window\.UPDATE_HISTORY = \[[\s\S]*?^\];/m, () => 'window.UPDATE_HISTORY = [\n];');
-      swap(/^window\.UPDATE_HISTORY = \[/m, start => start + '\n  [' + quoted(next) + ', ' + quoted(notes || 'Small improvements.') + '],');
-      const updates = get('jaysUpdateUrl'), scores = get('jaysScoreUrl');
-      if (updates) swap(/^window\.JAYS_UPDATE_URL = .*;/m, () => 'window.JAYS_UPDATE_URL = ' + quoted(updates) + ';');
-      if (scores) swap(/^  const DB_URL = .*;/m, () => '  const DB_URL = ' + quoted(scores) + ';');
-      return { text, next };
-  }
-  async function downloadBuild(version, notes) {
+  async function downloadCurrentGame() {
     try {
-      const { text, next } = await buildGame(version, notes);
+      const response = await fetch(location.pathname + '?download=' + Date.now(), { cache: 'no-store' });
+      if (!response.ok) throw new Error('Could not read the current game file.');
+      const html = await response.text();
       const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([text], { type: 'text/html' }));
+      link.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
       link.download = 'index.html';
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-      const info = document.createElement('a');
-      info.href = URL.createObjectURL(new Blob([JSON.stringify({ version: next })], { type: 'application/json' }));
-      info.download = 'version.json';
-      info.click();
-      setTimeout(() => URL.revokeObjectURL(info.href), 10000);
-      notify('DOWNLOADED V' + next);
-    } catch (e) { notify('DOWNLOAD FAILED'); }
-  }
-  // Commit the ticked files to GitHub in one go. The token stays on this device, never in the game file.
-  async function uploadBuild(files, bump, version, notes, repo, dir, token) {
-    const api = async (path, body, method) => {
-      const res = await fetch('https://api.github.com/repos/' + repo + path, {
-        method: method || (body ? 'POST' : 'GET'), cache: 'no-store',
-        headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
-        body: body && JSON.stringify(body) });
-      const data = await res.json();
-      if (!res.ok) throw new Error('GitHub said ' + res.status + ': ' + data.message);
-      return data;
-    };
-    const entry = (name, more) => ({ path: (dir ? dir + '/' : '') + name, mode: '100644', type: 'blob', ...more });
-    const entries = [];
-    let released = '';
-    for (const [name, blob] of files) {
-      if (name === 'index.html') {
-        let text = await blob.text();
-        if (!text.includes('async function uploadBuild')) throw new Error('That index.html has no GitHub upload menu, so nothing was uploaded.');
-        if (bump) ({ text, next: released } = await buildGame(version, notes, blob));
-        else released = (text.match(/^window\.UPDATE_VERSION = "([^"]*)";/m) || [])[1] || '';
-        entries.push(entry(name, { content: text }));
-        window.jaysLastUpload = text;
-        if (released) entries.push(entry('version.json', { content: JSON.stringify({ version: released }) + '\n' }));
-      } else {
-        const content = await new Promise((done, fail) => {
-          const reader = new FileReader();
-          reader.onload = () => done(reader.result.split(',')[1] || '');
-          reader.onerror = () => fail(new Error('Could not read ' + name + '. Choose it again.'));
-          reader.readAsDataURL(blob);
-        });
-        entries.push(entry(name, { sha: (await api('/git/blobs', { content, encoding: 'base64' })).sha }));
-      }
-    }
-    const branch = (await api('')).default_branch;
-    const head = (await api('/git/ref/heads/' + branch)).object.sha;
-    const base = (await api('/git/commits/' + head)).tree.sha;
-    const tree = await api('/git/trees', { base_tree: base, tree: entries });
-    const message = released ? 'Release ' + released : 'Upload ' + files.map(f => f[0]).join(', ');
-    const commit = await api('/git/commits', { message, tree: tree.sha, parents: [head] });
-    await api('/git/refs/heads/' + branch, { sha: commit.sha }, 'PATCH');
-    return released;
+      notify('GAME FILE DOWNLOADED');
+    } catch { notify('DOWNLOAD FAILED'); }
   }
   function openDevMenu() {
     if (document.getElementById('dev-menu')) return;
@@ -11810,13 +11742,13 @@ main > .hint{display:none}
     const importFile = add('input', '', 'display:none');
     importFile.type = 'file';
     importFile.accept = '.json,application/json';
-    const backupNote = add('div', 'The file includes your GitHub token, so keep it private.', 'font-size:12px;opacity:.8;margin-top:6px');
+    const backupNote = add('div', 'Exports and imports saved game and developer settings.', 'font-size:12px;opacity:.8;margin-top:6px');
     const SWITCHES = ['jaysAutoUpdate', 'jaysScoreUpdates', 'jaysShowFps', 'jaysCap60', 'jaysGlow'];
     const DEV_SETTINGS_LAYOUT_KEY = 'jaysDevSettingsLayout';
     let readDevSettingsLayout = () => {
       try {
         const saved = JSON.parse(localStorage.getItem(DEV_SETTINGS_LAYOUT_KEY) || 'null');
-        return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : null;
+        return saved && saved.version === 2 && typeof saved === 'object' && !Array.isArray(saved) ? saved : null;
       } catch { return null; }
     };
     const collectMusicVolumes = () => {
@@ -11855,9 +11787,8 @@ main > .hint{display:none}
       try {
         const switches = {};
         for (const key of SWITCHES) { const value = get(key); if (value !== null) switches[key] = value; }
-        const data = { app: 'jays-dev-settings', version: verInput.value, notes: notesInput.value,
+        const data = { app: 'jays-dev-settings',
           updateUrl: updateInput.value.trim(), scoreUrl: scoreInput.value.trim(),
-          repo: repoInput.value.trim(), folder: dirInput.value.trim(), token: tokenInput.value.trim(),
           switches, events: eventPrefs, times: window.jaysTimes, chances: window.jaysChances, waves: window.jaysWaves,
           options: collectOptions(), musicVolumes: collectMusicVolumes(), sfxVolumes: collectSfxVolumes(),
           devTests: collectDevTests(), advancedIntroLoops: collectAdvancedIntroLoops(), advancedAudioBypass: collectAdvancedAudioBypass(),
@@ -11868,7 +11799,7 @@ main > .hint{display:none}
         link.download = 'jays-dev-settings.json';
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-        backupNote.textContent = 'Exported jays-dev-settings.json. It includes your GitHub token, so keep it private.';
+        backupNote.textContent = 'Exported jays-dev-settings.json.';
       } catch { backupNote.textContent = 'Export failed on this device.'; }
     };
     importButton.onclick = () => { importFile.value = ''; importFile.click(); };
@@ -11879,11 +11810,6 @@ main > .hint{display:none}
       try { data = JSON.parse(await file.text()); } catch {}
       if (data?.app !== 'jays-dev-settings') { backupNote.textContent = 'That is not a developer settings file.'; return; }
       try {
-        for (const [key, value] of [['upl-repo', data.repo], ['upl-dir', data.folder], ['upl-token', data.token]]) {
-          if (typeof value !== 'string') continue;
-          localStorage.setItem(key, value);
-          await backup('readwrite', store => store.put(value, key));
-        }
         for (const [key, url, fallback] of [['jaysUpdateUrl', data.updateUrl, window.JAYS_UPDATE_URL || location.origin + location.pathname],
           ['jaysScoreUrl', data.scoreUrl, window.jaysDefaultScoreUrl]]) {
           if (typeof url !== 'string') continue;
@@ -11964,7 +11890,7 @@ main > .hint{display:none}
           try {
             const layout = data.devSettingsLayout;
             if (layout === null) localStorage.removeItem(DEV_SETTINGS_LAYOUT_KEY);
-            else if (layout && typeof layout === 'object' && !Array.isArray(layout) && Array.isArray(layout.sections) && layout.items && typeof layout.items === 'object' && !Array.isArray(layout.items)) {
+            else if (layout && layout.version === 2 && typeof layout === 'object' && !Array.isArray(layout) && Array.isArray(layout.sections) && layout.items && typeof layout.items === 'object' && !Array.isArray(layout.items)) {
               localStorage.setItem(DEV_SETTINGS_LAYOUT_KEY, JSON.stringify(layout));
             }
           } catch {}
@@ -11975,9 +11901,6 @@ main > .hint{display:none}
       // Rebuild the menu so every box and switch shows the imported values.
       closeDevMenuNow();
       openDevMenu();
-      const menu = document.getElementById('dev-menu');
-      if (typeof data.version === 'string' && !window.UPDATE_HISTORY.some(h => h[0] === data.version.trim())) menu.querySelector('input[data-ver]').value = data.version;
-      if (typeof data.notes === 'string') menu.querySelector('textarea').value = data.notes;
       notify('SETTINGS IMPORTED');
     };
 
@@ -11990,24 +11913,12 @@ main > .hint{display:none}
 
     const FIELD = 'box-sizing:border-box;width:100%;margin:4px 0;padding:8px;background:#1a0104;color:#fff;border:1px solid #ff5566;border-radius:6px;font:12px monospace;user-select:text;-webkit-user-select:text';
     section("VERSION AND WHAT'S NEW");
-    add('div', 'New version number', 'font-size:12px;opacity:.8');
-    const verInput = add('input', '', FIELD);
-    verInput.value = nextVersion(window.UPDATE_VERSION);
-    verInput.dataset.ver = '1';
-    add('div', "What's new text", 'font-size:12px;opacity:.8');
-    const notesInput = add('textarea', '', FIELD + ';min-height:90px;resize:vertical');
-    // Keep one intentional blank line beneath the What's New heading; text starts below it.
-    notesInput.value = '\n';
-    notesInput.setSelectionRange(1, 1);
-    notesInput.placeholder = 'Enter update notes here…';
-    const getNotesText = () => '\n' + notesInput.value.replace(/^\s*/, '').trimEnd();
-    window.jaysClearNotes = false;
-    toggle('CLEAR OLD UPDATE NOTES', () => window.jaysClearNotes, () => { window.jaysClearNotes = !window.jaysClearNotes; });
-    add('div', 'ON: players see only the note above. Needs a new version number.', 'font-size:12px;opacity:.8');
-
-
     const versionCheckCard = add('div', '', 'margin:14px 0 0;padding:10px;border:1px solid #ff5566;border-radius:8px;background:#240206');
     versionCheckCard.dataset.devLayoutItemId = 'remote-version-check';
+    const downloadGameButton = add('button', 'DOWNLOAD GAME FILE', BUTTON + 'width:100%;background:#7a0f1c;margin-top:10px');
+    downloadGameButton.type = 'button';
+    downloadGameButton.dataset.devLayoutItemId = 'download-current-game';
+    downloadGameButton.onclick = downloadCurrentGame;
     const localVersionLine = add('div', '', 'font-weight:bold;margin-bottom:4px', versionCheckCard);
     const remoteVersionLine = add('div', 'Remote version: waiting…', 'font-weight:bold;margin-bottom:4px', versionCheckCard);
     const versionCheckStatus = add('div', 'Checking remote version…', 'font-size:12px;opacity:.85;margin-bottom:8px', versionCheckCard);
@@ -12067,175 +11978,6 @@ main > .hint{display:none}
     refreshVersionButton.onclick = checkRemoteVersion;
 
 
-
-    section('GITHUB');
-    // Second copy of the upload details in IndexedDB, used to refill the boxes if they come up blank.
-    const backup = (mode, run) => new Promise(done => {
-      try {
-        const open = indexedDB.open('jays-backup', 1);
-        open.onupgradeneeded = () => open.result.createObjectStore('kv');
-        open.onerror = () => done(null);
-        open.onsuccess = () => {
-          const db = open.result, tx = db.transaction('kv', mode), req = run(tx.objectStore('kv'));
-          tx.oncomplete = () => { db.close(); done(req.result); };
-          tx.onabort = () => { db.close(); done(null); };
-        };
-      } catch { done(null); }
-    });
-    const field = (label, key, type) => {
-      add('div', label, 'font-size:12px;opacity:.8');
-      const input = add('input', '', FIELD);
-      input.type = type;
-      input.spellcheck = false;
-      input.autocapitalize = 'off';
-      input.value = get(key) || '';
-      input.addEventListener('input', () => {
-        backup('readwrite', store => store.put(input.value.trim(), key));
-        try { localStorage.setItem(key, input.value.trim()); } catch { notify('COULD NOT SAVE'); }
-      });
-      if (input.value) backup('readwrite', store => store.put(input.value, key));
-      else backup('readonly', store => store.get(key)).then(saved => {
-        if (!saved || input.value) return;
-        input.value = saved;
-        try { localStorage.setItem(key, saved); } catch {}
-      });
-      return input;
-    };
-    const repoInput = field('Repository (username/name)', 'upl-repo', 'text');
-    const dirInput = field('Folder (blank for the top level)', 'upl-dir', 'text');
-    const tokenInput = field('GitHub token (saved on this device)', 'upl-token', 'password');
-    const saveInfo = add('button', 'SAVE GITHUB INFO', BUTTON + 'width:100%;background:#7a0f1c;margin-top:6px');
-    saveInfo.type = 'button';
-    const saveNote = add('div', 'Keeps the repository, folder and token on this device.', 'font-size:12px;opacity:.8;margin-top:4px');
-    saveInfo.onclick = async () => {
-      saveInfo.disabled = true;
-      // Ask the browser not to clear this game's storage when space runs low.
-      try { navigator.storage?.persist?.().catch(() => {}); } catch {}
-      let ok = true;
-      for (const [key, input] of [['upl-repo', repoInput], ['upl-dir', dirInput], ['upl-token', tokenInput]]) {
-        const value = input.value.trim();
-        let local = false;
-        try { localStorage.setItem(key, value); local = localStorage.getItem(key) === value; } catch {}
-        const copied = await backup('readwrite', store => store.put(value, key)) !== null;
-        if (!local) { try { localStorage.removeItem(key); } catch {} }
-        if (!local && !copied) ok = false;
-      }
-      saveNote.textContent = ok ? '✓ GitHub info saved on this device.' : 'This device could not save that.';
-      saveInfo.disabled = false;
-    };
-    const keep = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
-    const send = add('button', 'PUBLISH UPDATE', BUTTON + 'width:100%;background:#d61f33;margin-top:10px');
-    send.type = 'button';
-    send.dataset.devLayoutKey = 'github-publish';
-    const guide = add('div', '', 'margin-top:8px;overflow-wrap:anywhere');
-    guide.dataset.devLayoutOwner = 'github-publish';
-    const ask = (text, choices) => new Promise(done => {
-      guide.textContent = '';
-      add('div', text, 'font-weight:bold;margin-bottom:6px', guide);
-      for (const [label, value, run] of choices) {
-        const b = add('button', label, BUTTON + 'width:100%;margin-top:6px;background:#7a0f1c', guide);
-        b.type = 'button';
-        b.onclick = () => { run?.(); done(value); };
-      }
-      guide.scrollIntoView({ block: 'nearest' });
-    });
-    const pickFile = (question, name, accept) => new Promise(done => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = accept;
-      input.onchange = async () => {
-        const file = input.files[0];
-        if (!file) return;
-        try { done([name, new Blob([await file.arrayBuffer()])]); }
-        catch { notify('COULD NOT READ FILE'); }
-      };
-      ask(question, [['CHOOSE ' + name, 0, () => { input.value = ''; input.click(); }], ['SKIP', 1]]).then(v => { if (v) done(null); });
-    });
-    const publish = async () => {
-      const repo = repoInput.value.trim(), token = tokenInput.value.trim();
-      const dir = dirInput.value.trim().replace(/^\/+|\/+$/g, '');
-      if (!repo || !token) return ask('Enter your repository and token above first.', [['OK']]);
-      const files = [];
-      for (const [q, name, accept] of [['1. New game file?', 'index.html', '.html'], ['2. Did you get a new sw.js as well?', 'sw.js', '.js']]) {
-        const got = await pickFile(q, name, accept);
-        if (got) files.push(got);
-      }
-      if (!files.length) return ask('Nothing chosen, so nothing was uploaded.', [['OK']]);
-      const version = verInput.value.trim();
-      let bump = false;
-      if (files.some(f => f[0] === 'index.html')) {
-        const fresh = /^[\w. -]+$/.test(version) && !window.UPDATE_HISTORY.some(h => h[0] === version);
-        bump = await ask(fresh ? 'Change the version number to ' + version + '?' : 'Keep the same version number? (To change it, enter an unused one above and start again.)',
-          fresh ? [['YES, CHANGE IT', true], ['NO, KEEP IT', false]] : [['KEEP IT', false]]);
-      }
-      if (window.jaysClearNotes && !bump) return ask('Old notes are only cleared with a new version number. Nothing was uploaded.', [['OK']]);
-      if (!await ask((window.jaysClearNotes ? 'Old update notes will be cleared. ' : '') + 'Upload ' + files.map(f => f[0]).join(', ') + '?', [['UPLOAD', true], ['CANCEL', false]])) { guide.textContent = ''; return; }
-      guide.textContent = 'Uploading…';
-      window.jaysLastUpload = null;
-      send.disabled = true;
-      try {
-        const released = await uploadBuild(files, bump, version, getNotesText(), repo, dir, token);
-        keep('upl-repo', repo); keep('upl-dir', dir); keep('upl-token', token);
-        send.disabled = false;
-        const done = '✓ Uploaded' + (released ? ' V' + released : '') + '. GitHub can take a minute or two.';
-        const choices = [];
-        const text = window.jaysLastUpload;
-        if (text) choices.push(['SAVE NEW index.html TO PHONE', 'saved', () => {
-          const link = document.createElement('a');
-          link.href = URL.createObjectURL(new Blob([text], { type: 'text/html' }));
-          link.download = 'index.html';
-          link.click();
-        }]);
-        const more = [['UPLOAD NEW APK (built from this update)', 'apk'], ['REPLACE ANOTHER FILE', 'again'], ['FINISHED', 'end']];
-        choices.push(...more);
-        let next = await ask(done, choices);
-        if (next === 'saved') next = await ask('Saved to Downloads. Use this newest copy next time (it may be named "index (1).html").', more);
-        while (next === 'apk') {
-          let note = 'No APK uploaded.';
-          const apk = await pickFile('Build your APK first if you need one, then choose it here.', 'JaysInvaders.apk', '.apk');
-          if (apk) {
-            guide.textContent = 'Uploading APK…';
-            send.disabled = true;
-            try { await uploadBuild([apk], false, version, '', repo, dir, token); note = '✓ APK uploaded.'; }
-            catch (e) { note = 'APK upload failed. ' + e.message; }
-            send.disabled = false;
-          }
-          next = await ask(note, more);
-        }
-        if (next === 'again') return publish();
-        guide.textContent = 'All done.';
-      } catch (e) { send.disabled = false; await ask('Upload failed. ' + e.message, [['OK']]); }
-    };
-    // Wipe the What's New notes on GitHub without choosing any file.
-    const wipe = add('button', 'CLEAR UPDATE NOTES ON GITHUB', BUTTON + 'width:100%;background:#7a0f1c;margin-top:8px');
-    wipe.type = 'button';
-    panel.insertBefore(wipe, guide);
-    wipe.dataset.devLayoutOwner = 'github-publish';
-    wipe.onclick = async () => {
-      const repo = repoInput.value.trim(), token = tokenInput.value.trim();
-      const dir = dirInput.value.trim().replace(/^\/+|\/+$/g, '');
-      if (!repo || !token) return ask('Enter your repository and token above first.', [['OK']]);
-      if (!await ask("Clear all the What's New notes from the game on GitHub? The version number stays the same.", [['CLEAR NOTES', true], ['CANCEL', false]])) { guide.textContent = ''; return; }
-      guide.textContent = 'Clearing…';
-      wipe.disabled = send.disabled = true;
-      let note;
-      try {
-        const path = (dir ? dir.split('/').map(encodeURIComponent).join('/') + '/' : '') + 'index.html';
-        const res = await fetch('https://api.github.com/repos/' + repo + '/contents/' + path, { cache: 'no-store',
-          headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json' } });
-        if (!res.ok) throw new Error('GitHub said ' + res.status + '.');
-        const text = await res.text(), notes = /^window\.UPDATE_HISTORY = \[[\s\S]*?^\];/m;
-        if (!notes.test(text)) throw new Error('Could not find the notes in that file.');
-        await uploadBuild([['index.html', new Blob([text.replace(notes, () => 'window.UPDATE_HISTORY = [\n];')])]], false, '', '', repo, dir, token);
-        window.UPDATE_HISTORY.length = 0;
-        note = '✓ Notes cleared. GitHub can take a minute or two.';
-      } catch (e) { note = 'Nothing was cleared. ' + e.message; }
-      wipe.disabled = send.disabled = false;
-      await ask(note, [['OK']]);
-      guide.textContent = '';
-    };
-    // Stays tappable while waiting on a choice: backing out of the file picker sends no event, so tapping again starts over.
-    send.onclick = () => publish();
 
     // TIME opens the seconds for one event under its row.
     const TIMES = {
@@ -12569,7 +12311,7 @@ main > .hint{display:none}
     add('div', 'Sets all music and sound-effect sliders to 100% and saves them on this device.', 'font-size:12px;opacity:.8;margin-top:6px');
     const idle = setInterval(() => window.jaysResetIdle?.(), 500); // no intro demo behind the menu
     // Build draggable section and setting blocks; handles are isolated from inputs and sliders.
-    const preferredSectionNames = ["VERSION AND WHAT'S NEW", 'GITHUB', 'UPDATES AND HI SCORES', 'EXPORT AND IMPORT', 'TEST MODES', 'TWEAKS'];
+    const preferredSectionNames = ['UPDATES AND HI SCORES', "VERSION AND WHAT'S NEW", 'TEST MODES', 'TWEAKS', 'EXPORT AND IMPORT'];
     const rawSections = new Map();
     let rawSection = null;
     for (const el of [...panel.children]) {
@@ -12686,80 +12428,69 @@ main > .hint{display:none}
     const codeItemsBySection = Object.fromEntries(sectionInfos.map(info => [info.id, info.defaultItemIds.slice()]));
     // Owner-approved built-in order; a saved device layout still takes precedence below.
     const builtInDevSettingsLayout = {
-      "version": 1,
-      "sections": [
-            "section-export-and-import",
-            "section-version-and-what-s-new",
-            "section-github",
-            "section-updates-and-hi-scores",
-            "section-test-modes",
-            "section-tweaks"
-      ],
-      "items": {
-            "section-export-and-import": [
-                  "setting-016",
-                  "setting-015"
-            ],
-            "section-version-and-what-s-new": [
-                  "setting-001",
-                  "setting-002",
-                  "setting-003"
-            ],
-            "section-github": [
-                  "setting-004",
-                  "setting-005",
-                  "setting-006",
-                  "setting-007",
-                  "setting-008"
-            ],
-            "section-updates-and-hi-scores": [
-                  "setting-009",
-                  "setting-010",
-                  "setting-011",
-                  "setting-012",
-                  "setting-013",
-                  "setting-014"
-            ],
-            "section-test-modes": [
-                  "setting-017",
-                  "setting-034",
-                  "setting-035",
-                  "setting-036",
-                  "setting-025",
-                  "setting-026",
-                  "setting-027",
-                  "setting-028",
-                  "setting-030",
-                  "setting-031",
-                  "setting-024",
-                  "setting-020",
-                  "setting-021",
-                  "setting-023",
-                  "setting-022",
-                  "setting-019",
-                  "setting-029",
-                  "setting-018",
-                  "setting-033",
-                  "setting-032"
-            ],
-            "section-tweaks": [
-                  "setting-037",
-                  "setting-038",
-                  "setting-039",
-                  "setting-040",
-                  "setting-041",
-                  "setting-042",
-                  "setting-043",
-                  "setting-044",
-                  "setting-045",
-                  "setting-046",
-                  "setting-047",
-                  "setting-048",
-                  "setting-049",
-                  "setting-050",
-                  "setting-051"
-            ]
-      }
+  "version": 2,
+  "sections": [
+    "section-updates-and-hi-scores",
+    "section-version-and-what-s-new",
+    "section-test-modes",
+    "section-tweaks",
+    "section-export-and-import"
+  ],
+  "items": {
+    "section-updates-and-hi-scores": [
+      "setting-001",
+      "setting-002",
+      "setting-003",
+      "setting-004"
+    ],
+    "section-version-and-what-s-new": [
+      "remote-version-check",
+      "download-current-game"
+    ],
+    "section-test-modes": [
+      "setting-007",
+      "setting-024",
+      "setting-025",
+      "setting-026",
+      "setting-015",
+      "setting-016",
+      "setting-017",
+      "setting-018",
+      "setting-020",
+      "setting-021",
+      "setting-014",
+      "setting-010",
+      "setting-011",
+      "setting-013",
+      "setting-012",
+      "setting-009",
+      "setting-019",
+      "setting-008",
+      "setting-023",
+      "setting-022"
+    ],
+    "section-tweaks": [
+      "setting-027",
+      "setting-028",
+      "setting-029",
+      "setting-030",
+      "setting-031",
+      "setting-032",
+      "setting-033",
+      "setting-034",
+      "setting-035",
+      "setting-036",
+      "setting-037",
+      "setting-038",
+      "setting-039",
+      "setting-040",
+      "setting-041"
+    ],
+    "section-export-and-import": [
+      "setting-043",
+      "setting-042"
+    ]
+  }
 };
     const validSectionIds = new Set(codeSectionOrder);
     const defaultSectionOrder = [...new Set([
@@ -12778,13 +12509,13 @@ main > .hint{display:none}
       const futureItems = (codeItemsBySection[sectionId] || []).filter(id => !bakedItemOwners.has(id));
       return [sectionId, [...new Set([...bakedIds, ...futureItems])]];
     }));
-    const defaultLayout = { version: 1, sections: defaultSectionOrder.slice(), items: JSON.parse(JSON.stringify(defaultItemsBySection)) };
+    const defaultLayout = { version: 2, sections: defaultSectionOrder.slice(), items: JSON.parse(JSON.stringify(defaultItemsBySection)) };
     const sectionById = new Map(sectionInfos.map(info => [info.id, info]));
 
     const serializeDevSettingsLayout = () => {
       const orderedSections = [...panel.children].filter(el => el.dataset.devLayoutSection);
       return {
-        version: 1,
+        version: 2,
         sections: orderedSections.map(el => el.dataset.devLayoutSection),
         items: Object.fromEntries(orderedSections.map(el => [el.dataset.devLayoutSection,
           [...el.querySelector('[data-dev-layout-content]').children].map(item => item.dataset.devSettingItemId)]))
