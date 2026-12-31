@@ -1085,6 +1085,7 @@ html.jays-transparent-borders select {
   const LASER = { minDelay: 15, maxDelay: 120, holdSeconds: 0.5, beamDuration: 0.85 };
   const laser = { charge: 0, rate: 1 / 30, ready: false, hold: 0, latched: false, pressReady: false, prevFiring: false, beam: null, shown: -1 };
   let lastDropAt = -999; // hard cooldown so a too-wide formation cannot multi-drop
+  let lastReverseAt = -999; // prevent direction flip-flop every frame when a wide formation or wind (no-drop) leaves the fleet pressed against an edge
   // The edge-step drop is scaled by how far the fleet actually travelled since its last drop.
   // A normal full grid has about 74px of sideways room, so that distance gives the full drop.
   // Wide formations (split, pyramid, stagger, funnel, or a fleet widened by a split gap or dodges)
@@ -3396,6 +3397,7 @@ html.jays-transparent-borders select {
     direction = 1;
     alienSpeed = CONFIG.alienBaseSpeed + game.wave * CONFIG.alienWaveSpeedBonus;
     lastDropAt = -999;
+    lastReverseAt = -999;
     travelSinceDrop = DROP_REF_TRAVEL;
     entities.shots = [];
     entities.enemyShots = [];
@@ -4700,21 +4702,28 @@ html.jays-transparent-borders select {
       (direction < 0 && nextLeft <= margin);
 
     if (hitLeading) {
-      direction *= -1;
-      // Hard cooldown + width check: never allow chained drops.
       const now = performance.now() / 1000;
-      // Wind suspends all formation descent, including the normal edge-step drop.
-      if (wind.level <= 0.01 && fleetWidth <= playWidth + 2 && (now - lastDropAt) > 0.35) {
-        const dropFrac = Math.min(1, travelSinceDrop / DROP_REF_TRAVEL);
-        for (const alien of living) alien.y += CONFIG.alienDropDistance * dropFrac;
-        lastDropAt = now;
-        travelSinceDrop = 0;
+      // Cooldown stops a too-wide fleet (or wind suspending the drop) from flipping
+      // direction every single frame and looking "stuck" in a jittery pattern.
+      if ((now - lastReverseAt) > 0.22) {
+        direction *= -1;
+        lastReverseAt = now;
+        // Hard cooldown + width check: never allow chained drops.
+        // Wind suspends all formation descent, including the normal edge-step drop.
+        if (wind.level <= 0.01 && fleetWidth <= playWidth + 2 && (now - lastDropAt) > 0.35) {
+          const dropFrac = Math.min(1, travelSinceDrop / DROP_REF_TRAVEL);
+          for (const alien of living) alien.y += CONFIG.alienDropDistance * dropFrac;
+          lastDropAt = now;
+          travelSinceDrop = 0;
+        }
+        // Pull so the new leading edge sits on the margin.
+        let pull = 0;
+        if (direction < 0) pull = (WIDTH - margin) - rightEdge;
+        else pull = margin - leftEdge;
+        if (pull) for (const alien of living) alien.x += pull;
       }
-      // Pull so the new leading edge sits on the margin.
-      let pull = 0;
-      if (direction < 0) pull = (WIDTH - margin) - rightEdge;
-      else pull = margin - leftEdge;
-      if (pull) for (const alien of living) alien.x += pull;
+      // When the reverse is suppressed, clampFleetToScreen (called below) still
+      // keeps the fleet on-screen; the next legal reverse can then proceed cleanly.
     } else {
       for (const alien of living) alien.x += direction * alienSpeed * dt;
       travelSinceDrop += alienSpeed * dt;
