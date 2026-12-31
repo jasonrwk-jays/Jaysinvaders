@@ -541,7 +541,14 @@ html.jays-transparent-borders #airdrop-btn:disabled{
 }
 /* Laser charge: two opaque, finely segmented bars overlaid at the play-area top. */
 #fire{background:#641320;border-color:#8a4a55;color:#b9c6da}
-#laser-charge-meter{position:absolute;top:2px;left:50%;right:auto;z-index:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;transform:translateX(-50%);width:min(82%,500px);height:24px;min-height:24px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;pointer-events:none}
+#laser-charge-meter{position:absolute;top:2px;left:50%;right:auto;z-index:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;transform:translateX(-50%);width:min(68%,420px);height:24px;min-height:24px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;pointer-events:none}
+#laser-charge-meter .meter-flag{position:absolute;top:50%;transform:translateY(-50%);white-space:nowrap;font:900 12px/12px system-ui,Segoe UI,sans-serif;letter-spacing:.06em;color:#4dff7a;text-shadow:0 0 6px currentColor}
+#laser-charge-meter .meter-flag-emp{right:calc(100% + 8px)}
+#laser-charge-meter .meter-flag-ad{left:calc(100% + 8px)}
+#laser-charge-meter .meter-flag[data-state="mid"]{color:#ffe14a}
+#laser-charge-meter .meter-flag[data-state="low"],#laser-charge-meter .meter-flag[data-state="empty"]{color:#ff4550}
+#laser-charge-meter .meter-flag[data-state="empty"]{animation:meterFlagFlash .5s steps(1,end) infinite}
+@keyframes meterFlagFlash{50%{opacity:.2}}
 #laser-charge-meter .laser-charge-track{display:grid;grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr);align-items:center;gap:4px;width:100%;height:9px}
 #laser-charge-meter .laser-charge-half{position:relative;box-sizing:border-box;width:100%;min-width:0;height:9px;overflow:hidden;border:1px solid rgba(165,205,225,.45);border-radius:999px;background:#081426;box-shadow:inset 0 0 2px #000b}
 #laser-charge-meter .laser-charge-half::before{content:"";position:absolute;inset:0;clip-path:inset(0 0 0 calc(100% - var(--laser-charge-progress,0%)));-webkit-mask-image:repeating-linear-gradient(to left,#000 0 3px,transparent 3px 4px);mask-image:repeating-linear-gradient(to left,#000 0 3px,transparent 3px 4px);transition:clip-path .08s linear;z-index:0}
@@ -613,6 +620,7 @@ html.jays-transparent-borders select {
 </header>
 <div class="stage"><canvas id="game" width="900" height="970" role="img" aria-label="Jays Invaders Advanced game area"></canvas>
 <div id="laser-charge-meter" role="meter" aria-label="Laser charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Laser charge">
+  <span class="meter-flag meter-flag-emp" aria-hidden="true">EMP</span><span class="meter-flag meter-flag-ad" aria-hidden="true">A-D</span>
   <div class="laser-charge-track"><span class="laser-charge-half laser-charge-left" aria-hidden="true"></span><span class="laser-charge-label" aria-hidden="true">LASER</span><span class="laser-charge-half laser-charge-right" aria-hidden="true"></span></div>
 </div>
 <div class="overlay menu-field" id="overlay"><div><h2>DEFEND EARTH</h2><p>Destroy the Alien fleets. Watch for Kamikazes and Aggressive waves. Aliens shift formation and dodge your shots. Use power cores and air drops. POWER CORE RECHARGES EMP and SHIELD.</p><div class="hs-menu">HI-SCORE <b class="hs-name">---</b><b>000000</b></div><button class="primary" id="start" type="button">▶ START GAME</button></div></div></div>
@@ -625,7 +633,7 @@ html.jays-transparent-borders select {
   <div class="touch-row tactical">
     <button id="emp" type="button" contenteditable="false" aria-label="Activate EMP">EMP</button>
     <button id="shield-btn" type="button" contenteditable="false" aria-label="Restore Shield">SHIELD</button>
-    <button id="airdrop-btn" type="button" contenteditable="false" aria-label="Request Airdrop">AD - 3</button>
+    <button id="airdrop-btn" type="button" contenteditable="false" aria-label="Request Airdrop">A-D</button>
   </div>
   <div class="touch-row">
     <button id="left" type="button" contenteditable="false" aria-label="Move left">◀</button>
@@ -2889,12 +2897,18 @@ html.jays-transparent-borders select {
     if (airdropBtn) {
       const remaining = Math.max(0, 3 - game.airdropsUsed);
       airdropBtn.disabled = game.airdropsUsed >= 3 || airdropBlocked();
-      // Keep the label in data-label so the hold handler restores the current count.
-      airdropBtn.dataset.label = `AD - ${remaining}`;
+      // The hold handler restores the text from data-label.
+      airdropBtn.dataset.label = 'A-D';
       if (!airdropBtn.classList.contains('armed')) airdropBtn.textContent = airdropBtn.dataset.label;
       airdropBtn.setAttribute('aria-label', `Request Airdrop, ${remaining} left`);
     }
     if (empBtn) empBtn.disabled = game.empUsed;
+    // On-screen indicators beside the laser bar.
+    const empFlag = document.querySelector('#laser-charge-meter .meter-flag-emp');
+    const adFlag = document.querySelector('#laser-charge-meter .meter-flag-ad');
+    if (empFlag) empFlag.dataset.state = game.empUsed ? 'empty' : 'full';
+    const left = 3 - game.airdropsUsed;
+    if (adFlag) adFlag.dataset.state = left >= 3 ? 'full' : left === 2 ? 'mid' : left === 1 ? 'low' : 'empty';
     if (shieldBtn) shieldBtn.disabled = game.shieldUsed || getDisplayShields() >= 3;
   }
 
@@ -3451,6 +3465,7 @@ html.jays-transparent-borders select {
   function activateEmp() {
     if (game.mode !== 'playing' || game.empUsed || (arc.openingSequence && arc.notice > 0) || chase || arcActive()) return;
     game.empUsed = true;
+    syncTacticalButtons(); // EMP indicator turns red straight away
     // Fire just before the spoken line ends (at once if speech is off).
     if (playArcadeSpeech('EMP')) { game.empCue = speechCue(); syncTacticalButtons(); updateHud(); }
     else releaseEmp();
