@@ -298,8 +298,10 @@ main{width:min(960px,100%);max-height:100%;display:flex;flex-direction:column;ju
 header{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;margin-bottom:8px;flex-shrink:0}
 h1{font-size:clamp(20px,3.4vw,32px);letter-spacing:.08em;margin:0;line-height:1.1;color:#5ceaff;text-shadow:0 0 18px #00bde8}
 .stats{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;align-items:center;min-height:28px;line-height:28px;font-size:14px;font-weight:800;color:#9df5ff}.stats b{color:white}
-#lives{margin-left:.3em;display:inline-flex;align-items:center;justify-content:center;min-width:5em;height:30px;line-height:1;vertical-align:middle}
-.shields{display:inline-flex;align-items:center;gap:5px;height:24px;line-height:1;vertical-align:middle}
+#civs{color:#2dff7a !important;text-shadow:0 0 8px #2dff7a88}
+#civs.low-life{color:#ff3b4f !important;text-shadow:0 0 10px #ff3b4faa}
+#lives{margin-left:.3em;display:inline-flex;align-items:center;justify-content:center;width:82px;min-width:82px;height:30px;line-height:1;vertical-align:middle}
+.shields{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:82px;min-width:82px;height:24px;line-height:1;vertical-align:middle;will-change:transform}
 .shield-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;line-height:0;vertical-align:middle;transform-origin:center}
 .shield-icon svg{width:100%;height:100%;display:block}
 /* 0 hits – green */
@@ -607,7 +609,7 @@ html.jays-transparent-borders select {
 </style>
 </head>
 <body><div id="boot-cover" style="position:fixed;inset:0;z-index:100000;background:#000"></div><script>document.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById('boot-cover')?.remove())));</script><main>
-<header><h1>JAYS INVADERS <span style="color:#ff3b4f;text-shadow:0 0 18px #c4001a">ADVANCED</span></h1><div class="stats"><span>SCORE <b id="score">000000</b></span><span>HI-SCORE <b id="hiscore">000000</b></span><span>WAVE <b id="wave">01</b></span><span>SHIELD LEVEL <b id="lives"><span class="shields shield-green"><span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span><span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span><span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span></span></b></span><span>CIVILIANS <b id="civs">10</b></span></div>
+<header><h1>JAYS INVADERS <span style="color:#ff3b4f;text-shadow:0 0 18px #c4001a">ADVANCED</span></h1><div class="stats"><span>SCORE <b id="score">000000</b></span><span>HI-SCORE <b id="hiscore">000000</b></span><span>WAVE <b id="wave">01</b></span><span><i class="hud-label">SHIELD LEVEL</i> <b id="lives"><span class="shields shield-green"><span class="shield-bar shield-bar-left"></span><span class="shield-icon"><svg viewBox="-25 -25 50 49" aria-hidden="true"><path d="M0-24L24 15 8 10 0 17-8 10-24 15Z"/><path style="fill:#fff" d="M-3-9h6v17h-6z"/><path style="fill:#a66bff" d="M-12 15h7v8h-7zM5 15h7v8H5z"/></svg></span><span class="shield-bar shield-bar-right"></span></span></b></span><span><i class="hud-label">CIVILIANS <b id="civs">10</b></i></span></div>
 </header>
 <div class="stage"><canvas id="game" width="900" height="970" role="img" aria-label="Jays Invaders Advanced game area"></canvas>
 <div id="laser-charge-meter" role="meter" aria-label="Laser charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Laser charge">
@@ -723,7 +725,7 @@ html.jays-transparent-borders select {
     droneScore: 250,
     aggressionWaveChance: 0.3,
     aggressionMaxAliens: 6,
-    aggressionWarningDuration: 2.4,
+    aggressionWarningDuration: 2.6,
     aggressionApproachDuration: 1.1,
     aggressionHailDuration: 3.4,
     aggressionReturnDuration: 1.3,
@@ -1043,6 +1045,14 @@ html.jays-transparent-borders select {
   let direction = 1;
   let alienSpeed = CONFIG.alienBaseSpeed;
   let fireCooldown = 0;
+  let fireReleased = true;
+  // A fresh tap can fire after the normal gap; holding FIRE down waits twice as long.
+  function shotDue(cooldown, interval) {
+    if (!(input.keys[' '] || input.held.fire)) { fireReleased = true; return false; }
+    if (cooldown > (fireReleased ? interval : 0)) return false;
+    fireReleased = false;
+    return true;
+  }
   // Charged laser cannon: each round it finishes charging after a random 15-120 s, then 0.5 s hold to fire.
   // Event timings in seconds, [from, to]. The developer menu TIME buttons override these.
   window.jaysTimeDefaults = {
@@ -1097,7 +1107,6 @@ html.jays-transparent-borders select {
   const COL_SPACING = 78;
   const ROW_SPACING = 54;
   const FORM_BASE_LEFT = 99;
-  const FORM_CENTER_X = FORM_BASE_LEFT + 4.5 * COL_SPACING;
   const perspectiveSpread = r => 0.72 + r * 0.09;
   // Offset from rectangular grid cell to trapezoid cell for this row.
   const trapDelta = (r, c) => (c - 4.5) * COL_SPACING * (perspectiveSpread(r) - 1);
@@ -1154,7 +1163,6 @@ html.jays-transparent-borders select {
   }));
 
   // ---- Rain weather (from wave 4 onward) ----
-  const RAIN_MIN_WAVE = 4;
   const RAIN_SLANT = 0.16;
   const rain = {
     active: false, level: 0, timer: 0, cooldown: 0, sound: null, lastSound: -1,
@@ -1224,7 +1232,7 @@ html.jays-transparent-borders select {
 
   function updateRain(dt) {
     // Active weather always counts down (so developer tests work on wave 1).
-    // New spontaneous storms only start from RAIN_MIN_WAVE onward.
+    // New spontaneous storms only start from the minimum rain/wind wave onward.
     if (rain.active) {
       rain.timer -= dt;
       if (rain.timer <= 0) {
@@ -1318,7 +1326,7 @@ html.jays-transparent-borders select {
 
   function updateWind(dt) {
     // Active weather always counts down (so developer tests work on wave 1).
-    // New spontaneous gusts only start from RAIN_MIN_WAVE onward.
+    // New spontaneous gusts only start from the minimum rain/wind wave onward.
     if (wind.active) {
       wind.timer -= dt;
       if (wind.timer <= 0) {
@@ -1772,17 +1780,20 @@ html.jays-transparent-borders select {
     modernIntroRepeat: 'jaysInvadersModernIntroRepeatVolume'
   });
   const MUSIC_MODE_VOLUME_MIN = 0, MUSIC_MODE_VOLUME_MAX = 150, MUSIC_MODE_VOLUME_DEFAULT = 100;
+  const VOLUME_DEFAULTS = Object.freeze({ modernIntroRepeat: 80, wind: 110, rain: 110 });
+  const volumeDefault = name => VOLUME_DEFAULTS[name] ?? MUSIC_MODE_VOLUME_DEFAULT;
+  window.jaysVolumeDefault = volumeDefault;
   function loadMusicModeVolume(mode) {
     const key = MUSIC_MODE_VOLUME_KEYS[mode];
-    if (!key) return MUSIC_MODE_VOLUME_DEFAULT;
+    if (!key) return volumeDefault(mode);
     try {
       const stored = localStorage.getItem(key);
-      if (stored === null) return MUSIC_MODE_VOLUME_DEFAULT;
+      if (stored === null) return volumeDefault(mode);
       const value = Number(stored);
       return Number.isFinite(value)
         ? Math.max(MUSIC_MODE_VOLUME_MIN, Math.min(MUSIC_MODE_VOLUME_MAX, Math.round(value)))
-        : MUSIC_MODE_VOLUME_DEFAULT;
-    } catch { return MUSIC_MODE_VOLUME_DEFAULT; }
+        : volumeDefault(mode);
+    } catch { return volumeDefault(mode); }
   }
   const musicModeVolumes = {
     retro: loadMusicModeVolume('retro'),
@@ -1816,15 +1827,15 @@ html.jays-transparent-borders select {
   });
   function loadSoundEffectVolume(effect) {
     const key = SOUND_EFFECT_VOLUME_KEYS[effect];
-    if (!key) return MUSIC_MODE_VOLUME_DEFAULT;
+    if (!key) return volumeDefault(effect);
     try {
       const stored = localStorage.getItem(key);
-      if (stored === null) return MUSIC_MODE_VOLUME_DEFAULT;
+      if (stored === null) return volumeDefault(effect);
       const value = Number(stored);
       return Number.isFinite(value)
         ? Math.max(MUSIC_MODE_VOLUME_MIN, Math.min(MUSIC_MODE_VOLUME_MAX, Math.round(value)))
-        : MUSIC_MODE_VOLUME_DEFAULT;
-    } catch { return MUSIC_MODE_VOLUME_DEFAULT; }
+        : volumeDefault(effect);
+    } catch { return volumeDefault(effect); }
   }
   const soundEffectVolumes = {
     master: loadSoundEffectVolume('master'),
@@ -1874,11 +1885,6 @@ html.jays-transparent-borders select {
       oscillator.start(when);
       oscillator.stop(when + duration + 0.02);
     } catch {}
-  }
-  function scheduleAdvancedSynthNote(audio, frequency, when, duration, volume, type) {
-    const outputBus = advancedMusicOutputBus(audio);
-    const gainMultiplier = (advancedMusicTestBypass ? ADVANCED_BYPASS_MASTER_COMPENSATION : 1) * getMusicModeVolumeMultiplier('advanced');
-    scheduleMusicNote(audio, frequency, when, duration, volume, type, outputBus, gainMultiplier);
   }
 
   function scheduleRetroGameplayMusic(audio, step, volumeMode = 'retro') {
@@ -2927,6 +2933,7 @@ html.jays-transparent-borders select {
     if (nextMode === 'over' && game.mode !== 'entry' && game.mode !== 'over') syncScores();
     if (nextMode === 'over' && game.score > 0 && qualifiesForBoard(game.score) && !game.highScoreSubmitted) nextMode = 'entry';
     game.mode = nextMode;
+    if (nextMode !== 'dying') clearDeathWhite(); // fades into the game over screen
     document.documentElement.classList.toggle('jays-game-over', nextMode === 'over');
     window.jaysMode = nextMode;
     window.jaysHeld = !!game.held; // no idle demos while a game is on hold
@@ -3038,7 +3045,104 @@ html.jays-transparent-borders select {
     return { level, color: '#c4001a', glow: '#ff0030', text: '#ff4766', shadow: '#ff0030' };
   }
 
-  const SHIELD_SVG = '<span class="shield-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></span>';
+
+  // Keep the shield icons (1/2/3) centred on the LASER label without moving the rest of the header.
+  // Make both side labels the same width, so the gaps beside the shield meter match
+  // while the labels stay lined up with the outer edges of the row above.
+  function balanceShieldLabels() {
+    const [left, right] = document.querySelectorAll('.stats .hud-label');
+    if (!left || !right) return;
+    left.style.letterSpacing = right.style.letterSpacing = '';
+    const lw = left.getBoundingClientRect().width, rw = right.getBoundingClientRect().width;
+    if (lw < 1 || rw < 1) return;
+    const narrow = lw < rw ? left : right;
+    narrow.style.letterSpacing = (Math.abs(lw - rw) / narrow.textContent.length).toFixed(3) + 'px';
+  }
+  function alignShieldsToLaser() {
+    balanceShieldLabels();
+    const label = document.querySelector('#laser-charge-meter .laser-charge-label');
+    const shields = document.querySelector('#lives .shields');
+    if (!shields) return;
+    shields.style.transform = '';
+    if (!label) return;
+    const lr = label.getBoundingClientRect();
+    const sr = shields.getBoundingClientRect();
+    if (lr.width < 1 || sr.width < 1) return;
+    const dx = (lr.left + lr.width / 2) - (sr.left + sr.width / 2);
+    if (Math.abs(dx) < 0.5) return;
+    shields.style.transform = 'translateX(' + dx.toFixed(1) + 'px)';
+  }
+  function alignShieldsToLaserSoon() {
+    requestAnimationFrame(() => requestAnimationFrame(alignShieldsToLaser));
+  }
+  window.addEventListener('resize', alignShieldsToLaserSoon, { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    const _laserMeter = document.getElementById('laser-charge-meter');
+    const _stats = document.querySelector('main>header .stats');
+    const _ro = new ResizeObserver(alignShieldsToLaserSoon);
+    if (_laserMeter) _ro.observe(_laserMeter);
+    if (_stats) _ro.observe(_stats);
+  }
+
+  // The player's ship with a segmented shield bar running out of each side.
+  const SHIELD_METER = '<span class="shield-bar shield-bar-left"></span><span class="shield-icon"><svg viewBox="-25 -25 50 49" aria-hidden="true"><path d="M0-24L24 15 8 10 0 17-8 10-24 15Z"/><path style="fill:#fff" d="M-3-9h6v17h-6z"/><path style="fill:#a66bff" d="M-12 15h7v8h-7zM5 15h7v8H5z"/></svg></span><span class="shield-bar shield-bar-right"></span>';
+
+  // The bars hold nine segments a side and move one at a time, up or down.
+  let shieldLit = 9, shieldGoal = 9, shieldStepTimer = 0;
+  function setShieldSegments(goal) {
+    shieldGoal = goal;
+    if (!shieldStepTimer && shieldLit !== shieldGoal) stepShieldSegments();
+  }
+  function stepShieldSegments() {
+    shieldStepTimer = 0;
+    if (shieldLit === shieldGoal) return;
+    if (shieldLit > shieldGoal) { dropShieldSegment(); shieldLit -= 1; }
+    else shieldLit += 1;
+    $('lives')?.style.setProperty('--shield-lit', shieldLit);
+    if (shieldLit !== shieldGoal) shieldStepTimer = setTimeout(stepShieldSegments, 260);
+  }
+  // The outermost lit segment on each side breaks away and falls.
+  function dropShieldSegment() {
+    const meter = document.querySelector('#lives .shields');
+    if (!meter) return;
+    meter.querySelectorAll('.shield-bar').forEach((bar, side) => {
+      const width = bar.clientWidth / 9;
+      const piece = document.createElement('span');
+      piece.className = 'shield-falling';
+      const x = side === 0 ? bar.clientWidth - shieldLit * width : (shieldLit - 1) * width;
+      piece.style.cssText = `left:${bar.offsetLeft + 1 + x}px;top:${bar.offsetTop + 1}px;width:${Math.max(2, width - 1)}px`;
+      piece.addEventListener('animationend', () => piece.remove());
+      meter.appendChild(piece);
+    });
+  }
+  // A new game starts with empty bars that charge slowly through the whole opening,
+  // reaching full as the first round begins. Pausing holds the charge where it is.
+  const SHIELD_OPENING_STEP_MS = 1500;
+  function chargeShieldSegments() {
+    clearTimeout(shieldStepTimer);
+    shieldLit = 0;
+    shieldGoal = 9;
+    $('lives')?.style.setProperty('--shield-lit', 0);
+    let waited = 0;
+    const charge = () => {
+      if (game.mode === 'paused' || game.held) { shieldStepTimer = setTimeout(charge, 100); return; }
+      // If the round begins early (or the game is left), finish at the normal speed.
+      if (game.mode === 'ready' || game.mode === 'over' || window.jaysDemo ||
+          (game.mode === 'playing' && !arc.openingSequence && game.waveIntroTimer <= 0)) {
+        shieldStepTimer = 0;
+        setShieldSegments(shieldGoal);
+        return;
+      }
+      waited += 100;
+      if (waited >= SHIELD_OPENING_STEP_MS && shieldLit < shieldGoal) {
+        waited = 0;
+        shieldLit += 1;
+        $('lives')?.style.setProperty('--shield-lit', shieldLit);
+      }
+      shieldStepTimer = shieldLit === shieldGoal ? 0 : setTimeout(charge, 100);
+    };
+    shieldStepTimer = setTimeout(charge, 100);
+  }
 
   let hudShieldSig = '';
   let hudShieldCount = -1;
@@ -3054,7 +3158,6 @@ html.jays-transparent-borders select {
     if (civEl) {
       const left = civiliansLeft();
       civEl.textContent = String(left);
-      civEl.style.color = left <= 5 ? '#ff3b4f' : '#2dff7a';
       civEl.classList.toggle('low-life', left <= 5);
     }
     const livesEl = $('lives');
@@ -3091,16 +3194,13 @@ html.jays-transparent-borders select {
         hudShieldSig = currentSig;
         hudShieldCount = currentCount;
 
-        if (currentCount > 0) {
-          const icons = Array.from({ length: currentCount }, () => SHIELD_SVG).join('');
-          livesEl.innerHTML = `<span class="shields ${currentColor}">${icons}</span>`;
-        } else {
-          livesEl.textContent = '—';
-        }
+        livesEl.innerHTML = `<span class="shields ${currentColor}">${SHIELD_METER}</span>`;
+        alignShieldsToLaserSoon();
+        setShieldSegments(currentCount * 3);
 
         if (countChanged) {
           clearTimeout(hudShieldFlashTimer);
-          const iconsToFlash = Array.from(livesEl.querySelectorAll('.shield-icon svg'));
+          const iconsToFlash = Array.from(livesEl.querySelectorAll('.shield-icon svg, .shield-bar'));
           if (iconsToFlash.length) {
             // Animate the actual shield shapes, not their container, so the
             // flash remains obvious even when the icons have coloured glows.
@@ -3125,13 +3225,14 @@ html.jays-transparent-borders select {
     // Say it once, as the last shield level starts flashing.
     if (game.hitsTaken === 3 && game.mode === 'playing' && !livesEl.classList.contains('low-life')) playArcadeSpeech('SHIELDS LOW');
     livesEl.classList.toggle('low-life', game.hitsTaken >= 3);
+    alignShieldsToLaserSoon();
   }
 
   function nextSwoopDelay() {
     return eventTime('swoop');
   }
 
-  const gameEventOn = id => window.jaysEventEnabled ? window.jaysEventEnabled(id) : true;
+  const gameEventOn = id => (window.jaysDevTests?.length || window.jaysDevRunning) && !window.jaysDemo ? false : window.jaysEventEnabled ? window.jaysEventEnabled(id) : true;
 
   function nextCoreDelay() {
     return CONFIG.coreIntervalMin + Math.random() * (CONFIG.coreIntervalMax - CONFIG.coreIntervalMin);
@@ -3262,6 +3363,7 @@ html.jays-transparent-borders select {
       devTestActive = null;
       devTestSeenActive = false;
       devForceChase = false;
+      window.jaysDevRunning = false;
     }
     Object.assign(mother, { state: 'idle', t: 0, wait: null, beep: 0, ship: null });
     motherPlanned = false;
@@ -3323,7 +3425,8 @@ html.jays-transparent-borders select {
     airdropQueued = false;
     entities.plane = null;
     entities.core = null;
-    coreWarning = 0;
+    coreWarning = corePostWarning = 0;
+    coreEventPending = false;
     coreCatchFlash = 0;
     coreBanner = 0;
     dropMiss.timer = 0;
@@ -3346,7 +3449,7 @@ html.jays-transparent-borders select {
   }
 
   function activateEmp() {
-    if (game.mode !== 'playing' || game.empUsed || arc.notice > 0 || chase || arcActive()) return;
+    if (game.mode !== 'playing' || game.empUsed || (arc.openingSequence && arc.notice > 0) || chase || arcActive()) return;
     game.empUsed = true;
     // Fire just before the spoken line ends (at once if speech is off).
     if (playArcadeSpeech('EMP')) { game.empCue = speechCue(); syncTacticalButtons(); updateHud(); }
@@ -3564,7 +3667,7 @@ html.jays-transparent-borders select {
     }
     else if (ready && laser.pressReady && !laser.latched) {
       laser.hold += dt;
-      if (laser.hold >= LASER.holdSeconds && game.rebuildTimer <= 0 && arc.notice <= 0) fireLaser();
+      if (laser.hold >= LASER.holdSeconds && game.rebuildTimer <= 0 && !(arc.openingSequence && arc.notice > 0)) fireLaser();
     }
     syncLaserButton(laserFill());
   }
@@ -3630,7 +3733,7 @@ html.jays-transparent-borders select {
   }
 
   function activateFullShield() {
-    if (game.mode !== 'playing' || game.shieldUsed || getDisplayShields() >= 3 || arc.notice > 0 || chase || arcActive()) return;
+    if (game.mode !== 'playing' || game.shieldUsed || getDisplayShields() >= 3 || (arc.openingSequence && arc.notice > 0) || chase || arcActive()) return;
     game.shieldUsed = true;
     syncTacticalButtons();
     playArcadeSpeech('SHIELDS CHARGED');
@@ -3665,6 +3768,7 @@ html.jays-transparent-borders select {
       return;
     }
     if (game.mode === 'over' || game.mode === 'ready') resetGame();
+    chargeShieldSegments();
     // White flash, then 1 second delay, then the mission begins.
     getAudioContext();
     waveChime();
@@ -4797,7 +4901,7 @@ html.jays-transparent-borders select {
 
   function activateAirdrop() {
     if (arcActive()) return;
-    if (game.mode !== 'playing' || game.airdropsUsed >= 3 || arc.notice > 0 || airdropBlocked()) return;
+    if (game.mode !== 'playing' || game.airdropsUsed >= 3 || (arc.openingSequence && arc.notice > 0) || airdropBlocked()) return;
     game.airdropsUsed++;
     airdropQueued = true;
     syncTacticalButtons();
@@ -4903,7 +5007,7 @@ html.jays-transparent-borders select {
         addBurst(core.x, HEIGHT - 34, '#2dff7a', 14);
         playTone(300, 0.25, 'sine', 0.04, 90);
         entities.core = null;
-        dropMiss.timer = 2.8;
+        dropMiss.timer = 2.6;
         dropMiss.kind = 'core';
       }
     }
@@ -5167,7 +5271,7 @@ html.jays-transparent-borders select {
     }
   }
 
-  const CLOAK_WARN = 2.4, CLOAK_FLICKER = 1, CLOAK_HOLD = 13;
+  const CLOAK_WARN = 2.6, CLOAK_FLICKER = 1, CLOAK_HOLD = 13;
 
   function resetCloak(plan) {
     Object.assign(cloak, { state: 'idle', t: 0, beep: 0, planned: plan, wait: null });
@@ -7159,7 +7263,7 @@ html.jays-transparent-borders select {
     chase = {
       ab, phase: 'takeoff', t: 0, ms: 0, x: ship.x, home: { x: ship.x, y: ship.y }, rx: ship.x,
       shots: [], cool: 0, hits: 0, flash: 0, shake: 0, won: false, tick: 0, touched: false,
-      fx: [], rings: [], dust: [], pod: null, ex: WIDTH / 2, ey: 200, spin: 0
+      fx: [], rings: [], dust: [], pod: null, ex: WIDTH / 2, ey: 200, spin: 0, still: 0, dodge: 0, side: 0
     };
     entities.shots = [];
     entities.enemyShots = [];
@@ -7170,13 +7274,31 @@ html.jays-transparent-borders select {
   const clamp01 = v => Math.max(0, Math.min(1, v));
   const lerp = (a, b, q) => a + (b - a) * q;
 
+  const chaseWeaveX = t => WIDTH / 2 + Math.sin(t) * 250 + Math.sin(t * 2.7 + 1) * 40;
+
+  // Sit still and fire, and the alien slides out of your line of shots and stays to one side of it.
+  function updateChaseDodge(dt, dir, firing) {
+    const c = chase;
+    c.still = dir ? 0 : c.still + dt;
+    let want = 0;
+    if (c.still > 0.5 && (firing || c.shots.length)) {
+      const base = chaseWeaveX(c.t * 2.6);
+      const clear = 46 * (1.22 + c.hits / CHASE.hits * 0.7) + 65; // ship width plus your weave
+      if (!c.side) c.side = base >= c.x ? 1 : -1;
+      if (c.x + c.side * clear < 60 || c.x + c.side * clear > WIDTH - 60) c.side = -c.side;
+      want = c.side > 0 ? Math.max(0, c.x + clear - base) : Math.min(0, c.x - clear - base);
+    } else c.side = 0;
+    const step = 900 * dt; // fast enough to keep ahead of the weave
+    c.dodge += Math.max(-step, Math.min(step, want - c.dodge));
+  }
+
   // Where the alien ship is: it weaves about and looks closer the more you hit it.
   function chaseTarget() {
     // A looping figure of eight: it swaps to up and down movement at the sides, so it never stops.
     const t = chase.phase === 'chase' ? chase.t * 2.6 : 0; // 2.6 = weave speed
     const near = chase.hits / CHASE.hits;
     return {
-      x: WIDTH / 2 + Math.sin(t) * 250 + Math.sin(t * 2.7 + 1) * 40,
+      x: chaseWeaveX(t) + (chase.phase === 'chase' ? chase.dodge : 0),
       y: 180 + Math.sin(t * 2) * 60 + Math.sin(t * 3.3) * 15 + near * 70,
       s: 1.22 + near * 0.7
     };
@@ -7263,9 +7385,10 @@ html.jays-transparent-borders select {
         (input.keys.ArrowLeft || input.keys.a || input.keys.A || input.held.left ? 1 : 0);
       c.x = Math.max(40, Math.min(WIDTH - 40, c.x + dir * 460 * dt));
       c.cool -= dt;
-      if ((input.keys[' '] || input.held.fire) && c.cool <= 0) {
+      updateChaseDodge(dt, dir, input.keys[' '] || input.held.fire);
+      if (shotDue(c.cool, 0.24)) {
         c.shots.push({ x: g.sx, y: g.sy - 26 });
-        c.cool = 0.24;
+        c.cool = 0.48;
         playTone(720, 0.07, 'square', 0.02, 260);
         chaseBurst(g.sx, g.sy - 26, 4, 90, ['#d9ffff', '#55efff'], 0.18, 2);
       }
@@ -7406,14 +7529,7 @@ html.jays-transparent-borders select {
   }
 
   // Am - Bb - F - E: dark Andalusian drive (tense, not cheerful).
-  const CHASE_ROOTS = [0, 1, -4, -5];
   // Angular minor lead — chromatic grit, fewer bright leaps.
-  const CHASE_LEAD = [
-    [12, null, 13, null, 15, null, 12, 10],
-    [13, null, 15, null, 17, null, 15, 13],
-    [10, null, 12, null, 15, null, 13, 12],
-    [15, null, 17, null, 19, null, 17, 15]
-  ];
   function scheduleChaseMusic(audio) {
     const c = chase, when = music.nextTime, s = c.ms++;
     const f = semi => 55 * Math.pow(2, semi / 12); // A1 = 55 Hz
@@ -7567,14 +7683,7 @@ html.jays-transparent-borders select {
     const totalWidth = CONFIG.barrierCols * CONFIG.barrierCellWidth;
     for (const barrier of entities.barriers) {
       syncHouseLights(barrier);
-      barrier.cells.forEach((row, r) => row.forEach((cell, col) => {
-        if (!cell) return;
-        const lit = barrier.lit && barrier.lit[r][col];
-        ctx.fillStyle = lit ? '#fff6d6' : '#ff3b4f';
-        ctx.shadowColor = lit ? '#fff0b0' : '#ff263f';
-        ctx.shadowBlur = lit ? 8 : 7;
-        ctx.fillRect(barrier.x - totalWidth / 2 + col * CONFIG.barrierCellWidth, barrier.top + r * CONFIG.barrierCellHeight, CONFIG.barrierBlockWidth, CONFIG.barrierBlockHeight);
-      }));
+      drawHouse(barrier, totalWidth);
     }
     ctx.shadowBlur = 0;
     const keep = entities.civilians;
@@ -8012,7 +8121,7 @@ html.jays-transparent-borders select {
 
   const arcDeploying = () => arc.intro && arc.state === 'warning';
   // Holds the game while the shield deploys, the fleet flies in, or the blue notice shows.
-  const arcHolding = () => arcDeploying() || arc.arrive > 0 || arc.notice > 0 || arc.openingSequence;
+  const arcHolding = () => arcDeploying() || arc.arrive > 0 || arc.openingSequence;
   function fleetOffset() {
     if (game.mode !== 'playing' && game.mode !== 'paused') return 0;
     if (arc.intro) return 790;
@@ -8113,7 +8222,7 @@ html.jays-transparent-borders select {
       arc.core = null;
       addBurst(core.x, HEIGHT - 34, '#29bfff', 14);
       waveChime();
-      dropMiss.timer = 2.8;
+      dropMiss.timer = 2.6;
       dropMiss.kind = 'arc';
       arcState('idle'); // missed: another arrives in 3 or 4 waves
     }
@@ -8324,8 +8433,8 @@ html.jays-transparent-borders select {
     if (name === 'swarm') return rush.state === 'idle';
     if (name === 'cloak') return cloak.state === 'idle';
     if (name && name.startsWith('assault-')) return aggro.state === 'idle';
-    if (name === 'drone') return droneWarning <= 0 && !entities.drone && !droneAlien;
-    if (name === 'core') return !entities.plane && !entities.core && coreWarning <= 0 && coreBanner <= 0 && dropMiss.timer <= 0;
+    if (name === 'drone') return droneWarning <= 0 && dronePostWarning <= 0 && !entities.drone && !droneAlien;
+    if (name === 'core') return !coreEventPending && !entities.plane && !entities.core && coreWarning <= 0 && coreBanner <= 0 && dropMiss.timer <= 0;
     if (name === 'abduction') return !entities.abductor;
     if (name === 'chase') return !chase && !entities.abductor && !devForceChase;
     if (name === 'swoop') return !entities.swooper;
@@ -8342,6 +8451,7 @@ html.jays-transparent-borders select {
     // Clear the controller immediately so the next RUN press starts cleanly.
     devTestActive = null;
     devTestSeenActive = false;
+    window.jaysDevRunning = false;
     devWait = 5;
     window.jaysDevTests = [];
     try { localStorage.setItem('jaysDevTests', '[]'); } catch {}
@@ -8355,6 +8465,9 @@ html.jays-transparent-borders select {
       setTimeout(() => window.jaysOpenDevMenu?.(), 180);
     });
   }
+
+  // RUN always starts a fresh game, so nothing carries over from a held game or an earlier test.
+  window.jaysDevFreshGame = () => { game.held = null; };
 
   function updateDevTests(dt) {
     const tests = window.jaysDevTests;
@@ -8385,6 +8498,7 @@ html.jays-transparent-borders select {
     devWait = 5;
     // Watch this test and return to the developer menu when it finishes.
     devTestActive = name;
+    window.jaysDevRunning = true;
     devTestSeenActive = false;
   }
 
@@ -8409,7 +8523,7 @@ html.jays-transparent-borders select {
       started = free.length >= 2;
       if (started) Object.assign(aggro, { forced: name.slice(8), state: 'warning', t: CONFIG.aggressionWarningDuration, beep: 0, beepCount: 0 });
     } else if (name === 'drone') { startDroneWarning(living); started = droneWarning > 0; }
-    else if (name === 'core') { startCoreEvent(true); started = !!(entities.plane || entities.core); }
+    else if (name === 'core') { startCoreEvent(true); started = coreWarning > 0; }
     else if (name === 'abduction') started = tryStartAbduction(true);
     else if (name === 'chase') { started = tryStartAbduction(true); devForceChase = started; }
     else if (name === 'swoop') { launchSwooper(free); started = !!entities.swooper; }
@@ -8522,12 +8636,12 @@ html.jays-transparent-borders select {
       }
 
       fireCooldown -= dt;
-      if ((input.keys[' '] || input.held.fire) && fireCooldown <= 0 && game.rebuildTimer <= 0) {
+      if (game.rebuildTimer <= 0 && shotDue(fireCooldown, CONFIG.playerFireInterval)) {
         entities.shots.push({
           x: ship.x, y: ship.y - 22,
           previousY: ship.y - 22, vy: -CONFIG.playerShotSpeed
         });
-        fireCooldown = CONFIG.playerFireInterval;
+        fireCooldown = CONFIG.playerFireInterval * 2;
         split.shots++;
         laserSound();
       }
@@ -8580,13 +8694,74 @@ html.jays-transparent-borders select {
     updateHud();
   }
 
+  // Death strike: the mothership rushes the screen, fires a red beam and everything goes white.
+  const DEATH = { rise: 0.4, fire: 1.3, white: 1.6 };
+  const deathClock = () => CONFIG.deathPauseDuration - deathTimer;
+  let deathWhite = null;
+  function setDeathWhite(level) {
+    if (!deathWhite) {
+      if (level <= 0) return;
+      deathWhite = document.body.appendChild(document.createElement('div'));
+      deathWhite.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;z-index:2147483000';
+    }
+    deathWhite.style.opacity = String(level);
+  }
+  function clearDeathWhite() {
+    const el = deathWhite;
+    if (!el) return;
+    deathWhite = null;
+    el.style.transition = 'opacity .45s';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 500);
+  }
+  function updateDeathStrike(before) {
+    if (window.jaysDemo) return;
+    const now = deathClock(), passed = at => before < at && now >= at;
+    if (effectAllowed()) {
+      if (passed(DEATH.rise)) playTone(55, 0.9, 'sawtooth', 0.09, 240);
+      if (passed(DEATH.fire)) { playTone(1200, 0.5, 'sawtooth', 0.07, 70); playNoise(0.6, 0.12, 1800); }
+    }
+    setDeathWhite(Math.max(0, Math.min(1, (now - DEATH.white + 0.15) / 0.15)));
+  }
+  function drawDeathStrike(time) {
+    if (game.mode !== 'dying' || window.jaysDemo) return;
+    const t = deathClock();
+    if (t < DEATH.rise) return;
+    const p = Math.min(1, (t - DEATH.rise) / (DEATH.fire - DEATH.rise));
+    const x = WIDTH / 2, y = HEIGHT * (0.12 + 0.28 * p * p);
+    const sc = 0.1 + (WIDTH * 0.9 / 210 - 0.1) * p * p * p;
+    ctx.save();
+    ctx.fillStyle = `rgba(0, 2, 12, ${0.6 * p})`;
+    ctx.fillRect(0, -SKY, WIDTH, HEIGHT + SKY);
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    drawMotherHull(time);
+    ctx.restore();
+    if (t < DEATH.fire) return;
+    const q = Math.min(1, (t - DEATH.fire) / (DEATH.white - DEATH.fire));
+    const by = y + 28 * sc, radius = 20 + q * q * HEIGHT;
+    ctx.save();
+    const g = ctx.createRadialGradient(x, by, 0, x, by, radius);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, '#ff5060');
+    g.addColorStop(0.75, 'rgba(255, 0, 40, .85)');
+    g.addColorStop(1, 'rgba(255, 0, 40, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, by, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function updateDying(dt) {
     if (game.redFlashTimer > 0) game.redFlashTimer = Math.max(0, game.redFlashTimer - dt);
     if (game.whiteFlashTimer > 0) game.whiteFlashTimer = Math.max(0, game.whiteFlashTimer - dt);
     if (game.shakeTimer > 0) game.shakeTimer = Math.max(0, game.shakeTimer - dt);
     if (game.empWaveTimer > 0) game.empWaveTimer = Math.max(0, game.empWaveTimer - dt);
     updateParticles(dt);
+    const before = deathClock();
     deathTimer -= dt;
+    updateDeathStrike(before);
     if (deathTimer <= 0) showGameOver();
   }
 
@@ -8681,7 +8856,116 @@ html.jays-transparent-borders select {
     return edge >= halfWidth ? 0 : 1 - edge / halfWidth;
   }
 
+  // Alien bodies (with their glow) are drawn once and then stamped, instead of rebuilt every frame.
+  const alienSprites = new Map();
+  // Shared alien shape: swept horns, clawed sides, lower pincers, slanted eyes and fangs.
+  const ALIEN_HALF = [[0,-7],[4,-10],[8,-8],[16,-16],[13,-6],[15,-4],[20,-8],[19,3],[21,9],[15,6],[13,8],[16,15],[9,11],[7,8],[0,10]];
+  // Original look in normal play; menacing look only in attack waves and special events.
+  let meanNow = false;
+  const eventOn = () => aggro.state !== 'idle' || rush.state !== 'idle' || cloak.state !== 'idle';
+  const isMean = a => Boolean(a.aggro || a.rushing || a.swooping || a.mAway) || eventOn();
+  const PLAIN_BODY = [[-14,-8,28,16],[-19,-3,6,9],[13,-3,6,9],[-11,-13,5,6],[6,-13,5,6]];
+  function alienPath(g) {
+    g.beginPath();
+    if (!meanNow) { g.rect(-14, -8, 28, 16); return; }
+    ALIEN_HALF.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    for (let i = ALIEN_HALF.length - 2; i > 0; i--) g.lineTo(-ALIEN_HALF[i][0], ALIEN_HALF[i][1]);
+    g.closePath();
+  }
+  function alienBody(g) {
+    if (!meanNow) { for (const r of PLAIN_BODY) g.fillRect(...r); return; }
+    alienPath(g); g.fill();
+  }
+  function alienEyes(g) {
+    if (!meanNow) { g.fillRect(-9, -4, 5, 5); g.fillRect(5, -4, 5, 5); return; }
+    g.beginPath();
+    for (const side of [-1, 1]) {
+      g.moveTo(side * 11, -6); g.lineTo(side * 2, -1.5); g.lineTo(side * 4, 1); g.lineTo(side * 9.5, 0); g.closePath();
+    }
+    g.fill();
+  }
+  function alienFace(g, dark = '#071426', eye = '#ff2338') {
+    if (!meanNow) {
+      const was = g.fillStyle;
+      g.fillStyle = dark;
+      for (const r of [[-9,-4,5,5],[5,-4,5,5],[-12,9,6,5],[7,9,6,5]]) g.fillRect(...r);
+      g.fillStyle = was;
+      return;
+    }
+    const fill = g.fillStyle, blur = g.shadowBlur;
+    g.shadowBlur = 0;
+    g.fillStyle = dark;
+    g.beginPath(); // snarling mouth
+    g.moveTo(-9, 3); g.lineTo(0, 4.5); g.lineTo(9, 3); g.lineTo(6, 8.5); g.lineTo(-6, 8.5); g.closePath();
+    g.fill();
+    g.save(); g.translate(0, -0.4); g.scale(1.14, 1.2); alienEyes(g); g.restore(); // dark sockets
+    g.fillStyle = eye; alienEyes(g);
+    g.fillStyle = '#fff';
+    g.beginPath(); // fangs
+    for (const [x, y, len] of [[-6.5,3.3,4.5],[-2.5,4,2.5],[2.5,4,2.5],[6.5,3.3,4.5]]) {
+      g.moveTo(x - 1.4, y); g.lineTo(x + 1.4, y); g.lineTo(x, y + len); g.closePath();
+    }
+    g.fill();
+    g.fillStyle = fill; g.shadowBlur = blur;
+  }
+  window.jaysAlienBody = alienBody;
+  window.jaysAlienFace = alienFace;
+
+  function alienSprite(fill, glow, blur, armored, scale) {
+    const key = meanNow + fill + glow + blur + armored + scale.toFixed(3) + (window.jaysGlowOff ? 'n' : '');
+    let sprite = alienSprites.get(key);
+    if (sprite) return sprite;
+    const cv = document.createElement('canvas');
+    cv.id = 'game'; // detached; keeps play-screen colours unaffected by the menu theme
+    const pad = blur * 2 + 4;
+    const w = Math.ceil(44 * scale + pad * 2), h = Math.ceil(34 * scale + pad * 2);
+    cv.width = w; cv.height = h;
+    const g = cv.getContext('2d');
+    g.translate(w / 2, h / 2);
+    g.scale(scale, scale);
+    g.shadowBlur = blur; g.shadowColor = glow; g.fillStyle = fill;
+    alienBody(g);
+    if (armored) { g.strokeStyle = 'rgba(225, 240, 255, 0.72)'; g.lineWidth = 1.5; alienPath(g); g.stroke(); }
+    alienFace(g, '#071426');
+    sprite = { cv, w: w / scale, h: h / scale };
+    if (alienSprites.size > 200) alienSprites.clear();
+    alienSprites.set(key, sprite);
+    return sprite;
+  }
+
+  // Houses are redrawn only when a block is lost or a light changes.
+  const houseSprites = new WeakMap();
+  function drawHouse(barrier, totalWidth) {
+    const left = barrier.x - totalWidth / 2, pad = 24;
+    const ox = Math.floor(left) - pad, oy = Math.floor(barrier.top) - pad;
+    let key = left + ',' + barrier.top + (window.jaysGlowOff ? 'n' : '');
+    barrier.cells.forEach((row, r) => row.forEach((cell, col) => { key += !cell ? '0' : barrier.lit && barrier.lit[r][col] ? '2' : '1'; }));
+    let sprite = houseSprites.get(barrier);
+    if (!sprite) {
+      sprite = { cv: document.createElement('canvas'), key: '' };
+      sprite.cv.id = 'game';
+      houseSprites.set(barrier, sprite);
+    }
+    if (sprite.key !== key) {
+      sprite.key = key;
+      sprite.cv.width = Math.ceil(totalWidth) + pad * 2 + 2;
+      sprite.cv.height = Math.ceil(CONFIG.barrierRows * CONFIG.barrierCellHeight + CONFIG.barrierBlockHeight) + pad * 2 + 2;
+      const g = sprite.cv.getContext('2d');
+      barrier.cells.forEach((row, r) => row.forEach((cell, col) => {
+        if (!cell) return;
+        const lit = barrier.lit && barrier.lit[r][col];
+        g.fillStyle = lit ? '#fff6d6' : '#ff3b4f';
+        g.shadowColor = lit ? '#fff0b0' : '#ff263f';
+        g.shadowBlur = lit ? 8 : 7;
+        g.fillRect(left - ox + col * CONFIG.barrierCellWidth, barrier.top - oy + r * CONFIG.barrierCellHeight, CONFIG.barrierBlockWidth, CONFIG.barrierBlockHeight);
+      }));
+    }
+    ctx.shadowBlur = 0;
+    ctx.drawImage(sprite.cv, ox, oy);
+  }
+
   function drawAlien(alien, time) {
+    meanNow = isMean(alien);
     const drawX = alien.swapping ? alien.renderX : alien.x;
     const drawY = alien.swapping ? alien.renderY : alien.y + Math.sin(time / 160 + alien.col) * 2;
     const flashing = (alien.hitFlash ?? 0) > 0;
@@ -8717,15 +9001,23 @@ html.jays-transparent-borders select {
       ctx.shadowColor = flashing ? '#ffffff' : alien.row === 0 ? '#a8609a' : '#58a083';
     }
     ctx.fillStyle = flashing ? '#ffffff' : alien.row === 0 ? '#cc70b0' : alien.row < 3 ? '#68c09f' : '#6aa0c8';
-    ctx.fillRect(-14, -8, 28, 16);
-    ctx.fillRect(-19, -3, 6, 9);
-    ctx.fillRect(13, -3, 6, 9);
-    ctx.fillRect(-11, -13, 5, 6);
-    ctx.fillRect(6, -13, 5, 6);
-    if (armored && !flashing) {
+    const warning = formation.warn && formation.warn.t < CONFIG.formationWarnDuration && !alien.swapping;
+    // Plain aliens use the stored image; warning and searchlight effects are still drawn live.
+    const stamped = !warning && !(beamLight > 0.02) && !alien.rushing;
+    if (stamped) {
+      const scale = 1.18 * depth * (alien.swapping && !alien.mAway ? 1.08 : 1);
+      const sprite = alienSprite(ctx.fillStyle, ctx.shadowColor, ctx.shadowBlur, armored && !flashing, scale);
+      const blur = ctx.shadowBlur;
+      ctx.shadowBlur = 0;
+      ctx.drawImage(sprite.cv, -sprite.w / 2, -sprite.h / 2, sprite.w, sprite.h);
+      ctx.shadowBlur = blur;
+    } else {
+    alienBody(ctx);
+    }
+    if (!stamped && armored && !flashing) {
       ctx.strokeStyle = 'rgba(225, 240, 255, 0.72)';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(-14, -8, 28, 16);
+      alienPath(ctx); ctx.stroke();
     }
     // Formation-change warning: full dark blue glow (not white).
     if (formation.warn && formation.warn.t < CONFIG.formationWarnDuration && !alien.swapping) {
@@ -8735,11 +9027,7 @@ html.jays-transparent-borders select {
       ctx.fillStyle = '#1a3a8a';
       ctx.shadowColor = '#0a1e55';
       ctx.shadowBlur = 20;
-      ctx.fillRect(-14, -8, 28, 16);
-      ctx.fillRect(-19, -3, 6, 9);
-      ctx.fillRect(13, -3, 6, 9);
-      ctx.fillRect(-11, -13, 5, 6);
-      ctx.fillRect(6, -13, 5, 6);
+      alienBody(ctx);
       ctx.globalAlpha = pulse * 0.9;
       ctx.fillStyle = '#2a5ccc';
       ctx.shadowColor = '#1a4ab0';
@@ -8755,11 +9043,7 @@ html.jays-transparent-borders select {
       ctx.shadowColor = '#ffb400';
       ctx.shadowBlur = 8;
       ctx.fillStyle = '#ffc933';
-      ctx.fillRect(-14, -8, 28, 16);
-      ctx.fillRect(-19, -3, 6, 9);
-      ctx.fillRect(13, -3, 6, 9);
-      ctx.fillRect(-11, -13, 5, 6);
-      ctx.fillRect(6, -13, 5, 6);
+      alienBody(ctx);
       ctx.globalAlpha = 0.06 + 0.12 * glow;
       ctx.shadowColor = '#d49200';
       ctx.shadowBlur = 5;
@@ -8768,25 +9052,21 @@ html.jays-transparent-borders select {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
-    ctx.fillStyle = '#071426';
-    ctx.fillRect(-9, -4, 5, 5);
-    ctx.fillRect(5, -4, 5, 5);
-    ctx.fillRect(-12, 9, 6, 5);
-    ctx.fillRect(7, 9, 6, 5);
+    if (!stamped) {
+    alienFace(ctx, '#071426');
+    }
     if (alien.aggro) {
       // Bright, pulsing red eyes while attacking.
       const pulse = 0.5 + 0.5 * Math.sin(time / 90);
       ctx.fillStyle = '#ff0018';
       ctx.shadowColor = '#ff0018';
       ctx.shadowBlur = 14 + 12 * pulse;
-      for (let i = 0; i < 2; i++) { // drawn twice for a stronger glow
-        ctx.fillRect(-9, -4, 5, 5);
-        ctx.fillRect(5, -4, 5, 5);
-      }
+      alienEyes(ctx);
+      alienEyes(ctx); // drawn twice for a stronger glow
       ctx.shadowBlur = 4;
-      ctx.fillStyle = '#ff9a9a';
-      ctx.fillRect(-7.5, -2.5, 2, 2);
-      ctx.fillRect(6.5, -2.5, 2, 2);
+      ctx.fillStyle = '#ffd0d0';
+      ctx.fillRect(-6.5, -2, 2, 2);
+      ctx.fillRect(4.5, -2, 2, 2);
     }
     ctx.restore();
   }
@@ -8810,6 +9090,7 @@ html.jays-transparent-borders select {
   }
 
   function drawSwooper(sw, time) {
+    meanNow = true;
     if (!sw || !sw.alien) return;
     const alien = sw.alien;
     const pulse = 0.85 + 0.15 * Math.sin(time / 60);
@@ -8826,20 +9107,13 @@ html.jays-transparent-borders select {
     ctx.shadowBlur = 11;
     ctx.shadowColor = '#d9c36a';
     ctx.fillStyle = alien.row === 0 ? '#cc70b0' : alien.row < 3 ? '#68c09f' : '#6aa0c8';
-    ctx.fillRect(-14, -8, 28, 16);
-    ctx.fillRect(-19, -3, 6, 9);
-    ctx.fillRect(13, -3, 6, 9);
-    ctx.fillRect(-11, -13, 5, 6);
-    ctx.fillRect(6, -13, 5, 6);
-    ctx.fillStyle = '#071426';
-    ctx.fillRect(-9, -4, 5, 5);
-    ctx.fillRect(5, -4, 5, 5);
-    ctx.fillRect(-12, 9, 6, 5);
-    ctx.fillRect(7, 9, 6, 5);
+    alienBody(ctx);
+    alienFace(ctx, '#071426');
     ctx.restore();
   }
 
   function drawFallingAlien(wreck) {
+    meanNow = eventOn();
     const flashing = (wreck.hitFlash ?? 0) > 0;
     ctx.save();
     ctx.translate(wreck.x, wreck.y);
@@ -8848,16 +9122,8 @@ html.jays-transparent-borders select {
     ctx.shadowBlur = flashing ? 20 : 14;
     ctx.shadowColor = flashing ? '#ffe14a' : '#ff6a00';
     ctx.fillStyle = flashing ? '#ffffff' : wreck.row === 0 ? '#ac5e98' : wreck.row < 3 ? '#52a07e' : '#5286b2';
-    ctx.fillRect(-14, -8, 28, 16);
-    ctx.fillRect(-19, -3, 6, 9);
-    ctx.fillRect(13, -3, 6, 9);
-    ctx.fillRect(-11, -13, 5, 6);
-    ctx.fillRect(6, -13, 5, 6);
-    ctx.fillStyle = '#180a06';
-    ctx.fillRect(-9, -4, 5, 5);
-    ctx.fillRect(5, -4, 5, 5);
-    ctx.fillRect(-12, 9, 6, 5);
-    ctx.fillRect(7, 9, 6, 5);
+    alienBody(ctx);
+    alienFace(ctx, '#180a06');
     ctx.fillStyle = '#ff7b29';
     ctx.fillRect(-5, -2, 10, 6);
     ctx.restore();
@@ -9539,19 +9805,7 @@ html.jays-transparent-borders select {
     const totalWidth = CONFIG.barrierCols * CONFIG.barrierCellWidth;
     for (const barrier of entities.barriers) {
       syncHouseLights(barrier);
-      barrier.cells.forEach((row, r) => row.forEach((cell, col) => {
-        if (!cell) return;
-        const lit = barrier.lit && barrier.lit[r][col];
-        ctx.fillStyle = lit ? '#fff6d6' : '#ff3b4f';
-        ctx.shadowColor = lit ? '#fff0b0' : '#ff263f';
-        ctx.shadowBlur = lit ? 8 : 7;
-        ctx.fillRect(
-          barrier.x - totalWidth / 2 + col * CONFIG.barrierCellWidth,
-          barrier.top + r * CONFIG.barrierCellHeight,
-          CONFIG.barrierBlockWidth,
-          CONFIG.barrierBlockHeight
-        );
-      }));
+      drawHouse(barrier, totalWidth);
     }
 
     drawCivilians(time);
@@ -9624,6 +9878,7 @@ html.jays-transparent-borders select {
     drawWaveIntro();
     ctx.restore();
     drawWhiteFlash();
+    drawDeathStrike(time);
     window.__jaysSyncHeader?.();
   }
 
@@ -10624,7 +10879,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
 </dl>
 <h3>The game</h3>
 <p>Alien fleets are attacking Earth. Shoot them down wave after wave and survive as long as you can. Aliens shift formation, dodge your shots and send out kamikazes and aggressive attack waves.</p>
-<p><b>Shields:</b> the icons at the top show your ship's shields. They flash brighter when one is gained or lost and change colour as you take damage. The fourth hit destroys your ship.</p>
+<p><b>Shields:</b> the bars either side of the ship at the top show your shields. They flash brighter when the level changes, and shorten and change colour as you take damage. The fourth hit destroys your ship.</p>
 <p><b>Power cores:</b> a green canister drifts down on a parachute, either from an airdrop you call in or by surprise. It pulses brightly so you can spot it. Fly into it to repair one hit and recharge EMP, SHIELD and your laser. Miss it and it is gone.</p>
 <p><b>Arc shield:</b> a blue canister is dropped every few waves at a random moment. Catch it to raise a shield over the houses, with its colour showing its remaining strength: blue when strong, fading through yellow, orange and red to dark red just before it fails. It blocks 100 hits, aliens cannot move into it, and the red lasers of an aggressive wave damage it. It can fail three times per game, and after the third failure no more arc cores arrive.</p>
 <p><b>Abductions:</b> from wave 2, aliens may dive for civilians. Shoot the alien before it gets away. Sometimes your ship launches into space to chase an escaping alien: hit it 10 times to win the civilian back, then fly home and land. If all the civilians are carried away, the game is over.</p>
@@ -12080,7 +12335,6 @@ main > .hint{display:none}
       () => localStorage.setItem('jaysScoreUpdates', get('jaysScoreUpdates') === 'off' ? 'on' : 'off'));
     const scoreInput = urlField('Hiscore database URL', 'jaysScoreUrl', window.jaysDefaultScoreUrl, () => localStorage.removeItem('jaysSharedBoard'));
 
-    const FIELD = 'box-sizing:border-box;width:100%;margin:4px 0;padding:8px;background:#1a0104;color:#fff;border:1px solid #ff5566;border-radius:6px;font:12px monospace;user-select:text;-webkit-user-select:text';
     section("VERSION AND WHAT'S NEW");
     const versionCheckCard = add('div', '', 'margin:14px 0 0;padding:10px;border:1px solid #ff5566;border-radius:8px;background:#240206');
     versionCheckCard.dataset.devLayoutItemId = 'remote-version-check';
@@ -12301,8 +12555,9 @@ main > .hint{display:none}
         try { localStorage.setItem('jaysDevTests', JSON.stringify(window.jaysDevTests)); } catch {}
         b.textContent = '…';
         b.disabled = true;
-        closeWithVolumeGuard(() => {
+        closeThen(() => {
           document.getElementById('options-back')?.click();
+          window.jaysDevFreshGame?.();
           document.getElementById('start')?.click();
         });
       };
@@ -12432,7 +12687,7 @@ main > .hint{display:none}
       paintModernIntroRepeatVolume();
     });
     resetVolumeSliders.push(() => {
-      modernIntroRepeatSlider.value = window.jaysSetMusicModeVolume('modernIntroRepeat', 100);
+      modernIntroRepeatSlider.value = window.jaysSetMusicModeVolume('modernIntroRepeat', window.jaysVolumeDefault('modernIntroRepeat'));
       paintModernIntroRepeatVolume();
     });
     add('div', 'Changes only the repeated opening of Modern gameplay music; the main section keeps its normal Modern level.', 'font-size:12px;opacity:.8');
@@ -12492,14 +12747,14 @@ main > .hint{display:none}
         volumeSlider.value = window.jaysSetSoundEffectVolume(effect, volumeSlider.value);
         paintVolume();
       });
-      resetVolumeSliders.push(() => { volumeSlider.value = window.jaysSetSoundEffectVolume(effect, 100); paintVolume(); });
+      resetVolumeSliders.push(() => { volumeSlider.value = window.jaysSetSoundEffectVolume(effect, window.jaysVolumeDefault(effect)); paintVolume(); });
     }
     add('div', '100% is the current level. Changes save on this device.', 'font-size:12px;opacity:.8');
     const resetAllVolumeSettings = add('button', 'RESET ALL VOLUMES TO DEFAULTS', BUTTON + 'background:#444;width:100%;margin-top:10px');
     resetAllVolumeSettings.type = 'button';
     resetAllVolumeSettings.setAttribute('aria-label', 'Reset music and sound effects volumes to defaults');
     resetAllVolumeSettings.onclick = () => { for (const resetVolume of resetVolumeSliders) resetVolume(); };
-    add('div', 'Sets all music and sound-effect sliders to 100% and saves them on this device.', 'font-size:12px;opacity:.8;margin-top:6px');
+    add('div', 'Sets Wind and Rain to 110%, Modern intro repeat to 80% and all other sliders to 100%, and saves them on this device.', 'font-size:12px;opacity:.8;margin-top:6px');
     const idle = setInterval(() => window.jaysResetIdle?.(), 500); // no intro demo behind the menu
     // Build draggable section and setting blocks; handles are isolated from inputs and sliders.
     const preferredSectionNames = ['UPDATES AND HI SCORES', "VERSION AND WHAT'S NEW", 'TEST MODES', 'TWEAKS', 'EXPORT AND IMPORT'];
@@ -12888,54 +13143,8 @@ main > .hint{display:none}
     const close = add('button', 'CLOSE', BUTTON + 'background:#7a0f1c;width:100%;margin-top:16px');
     close.type = 'button';
     const closeDevMenuNow = () => { clearInterval(idle); box.remove(); window.jaysFadeInMusic?.(); };
-    const volumeSettingsAreDefault = () => volumeSliders.length === 8 && volumeSliders.every(slider => Number(slider.value) === 100);
-    let volumeExitPrompt = null;
-    const showVolumeExitPrompt = afterClose => {
-      if (volumeExitPrompt?.isConnected) return;
-      const shade = document.createElement('div');
-      volumeExitPrompt = shade;
-      shade.setAttribute('role', 'dialog');
-      shade.setAttribute('aria-modal', 'true');
-      shade.setAttribute('aria-label', 'Volume settings changed');
-      shade.style.cssText = 'position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.84);color:#ffe3e6;font:14px/1.45 monospace';
-      const card = document.createElement('div');
-      card.style.cssText = 'box-sizing:border-box;width:min(100%,380px);padding:18px;background:#3a0308;border:2px solid #ff5566;border-radius:12px;box-shadow:0 8px 32px #000';
-      const warning = document.createElement('div');
-      warning.textContent = 'Default volume settings have been changed.';
-      warning.style.cssText = 'font:bold 16px/1.4 monospace;text-align:center;margin:0 0 14px';
-      card.appendChild(warning);
-      const help = document.createElement('div');
-      help.textContent = 'Choose whether to stay, keep the changed volumes, or reset all eight volumes before closing.';
-      help.style.cssText = 'font-size:12px;opacity:.9;text-align:center;margin-bottom:14px';
-      card.appendChild(help);
-      const dismiss = () => { shade.remove(); volumeExitPrompt = null; };
-      const makeChoice = (label, background, action) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = label;
-        button.style.cssText = BUTTON + 'display:block;width:100%;margin-top:10px;background:' + background;
-        button.onclick = action;
-        card.appendChild(button);
-        return button;
-      };
-      const stay = makeChoice('STAY IN DEV SETTINGS', '#1a0104', () => { dismiss(); close.focus(); });
-      makeChoice('CLOSE AND KEEP CHANGES', '#7a0f1c', () => { dismiss(); closeDevMenuNow(); afterClose?.(); });
-      makeChoice('RESET VOLUMES & CLOSE', '#444', () => {
-        for (const resetVolume of resetVolumeSliders) resetVolume();
-        dismiss();
-        closeDevMenuNow();
-        afterClose?.();
-      });
-      shade.appendChild(card);
-      shade.addEventListener('click', event => { if (event.target === shade) event.preventDefault(); });
-      document.body.appendChild(shade);
-      stay.focus();
-    };
-    const closeWithVolumeGuard = afterClose => {
-      if (volumeSettingsAreDefault()) { closeDevMenuNow(); afterClose?.(); }
-      else showVolumeExitPrompt(afterClose);
-    };
-    close.onclick = () => closeWithVolumeGuard();
+    const closeThen = afterClose => { closeDevMenuNow(); afterClose?.(); };
+    close.onclick = () => closeThen();
     ['keydown', 'keyup', 'pointerdown', 'pointerup', 'click', 'touchstart'].forEach(t => box.addEventListener(t, e => e.stopPropagation()));
     document.body.appendChild(box);
     checkRemoteVersion();
@@ -13960,6 +14169,32 @@ html.jays-handheld[data-jays-indicator="led"][data-jays-battery="critical"] #jay
 <style id="score-line-nudge" data-no-theme>
 /* Score line sits a little lower; nothing else moves. */
 html body header .stats>span:nth-child(-n+3){position:relative !important;top:4px !important}
+/* Shield level and civilians sit under the outer edges of the top row, leaving the middle free. */
+html body header .stats{display:grid;grid-template-columns:auto auto auto;justify-content:center}
+html body header .stats>span:nth-child(4){grid-area:2/1/3/3;justify-self:start}
+html body header .stats>span:nth-child(5){grid-area:2/2/3/4;justify-self:end}
+.stats .hud-label{font-style:normal;white-space:nowrap}
+/* Slimmer header text on both rows. */
+/* Smaller text, but the outer words keep their old positions so the shield meter has room. */
+html body header .stats{width:calc(100% - 12px);max-width:318px;margin-left:auto;margin-right:auto;justify-content:space-between}
+html body header .stats,html body header .stats>span,html body header .stats b,html body header .stats .hud-label{font-size:13.5px !important;font-weight:700 !important}
+/* Second header row sits a little closer to the score row. */
+html body header .stats>span:nth-child(n+4){position:relative;top:-5px}
+@media(min-width:600px){html body header .stats>span:nth-child(n+4){top:-2px}}
+#civs{display:inline-block;min-width:2ch;text-align:right}
+/* Ship shield meter: segmented like the laser charge bars, draining from the outer ends. */
+html body header #lives,html body header #lives .shields{width:124px;min-width:124px;gap:3px}
+#lives .shields{--shield:#2dff7a;position:relative}
+#lives .shields.shield-yellow{--shield:#ffe14a}
+#lives .shields.shield-orange{--shield:#ff6a00}
+#lives .shields.shield-red{--shield:#c4001a}
+#lives .shield-bar{position:relative;box-sizing:border-box;flex:1;min-width:0;height:9px;overflow:hidden;border:1px solid rgba(165,205,225,.45);border-radius:999px;background:#081426;box-shadow:0 0 5px var(--shield)}
+#lives .shield-bar::before{content:"";position:absolute;inset:0;background:var(--shield);-webkit-mask-image:repeating-linear-gradient(to right,#000 0 calc(100%/9 - 1px),transparent 0 calc(100%/9));mask-image:repeating-linear-gradient(to right,#000 0 calc(100%/9 - 1px),transparent 0 calc(100%/9));clip-path:inset(0 0 0 calc(100% - var(--shield-lit,9) * 100% / 9))}
+#lives .shield-bar-right::before{clip-path:inset(0 calc(100% - var(--shield-lit,9) * 100% / 9) 0 0)}
+#lives .shield-falling{position:absolute;height:7px;background:var(--shield);box-shadow:0 0 5px var(--shield);pointer-events:none;animation:shieldFall 1s ease-in forwards}
+@keyframes shieldFall{to{transform:translateY(22px) rotate(50deg);opacity:0}}
+#lives .shield-bar.shield-icon-flash{animation:shieldBoost .65s ease-out 1}
+.stats b.low-life .shield-bar{--shield:#c4001a;animation:shieldRedFlash .65s ease-in-out infinite}
 </style>
 <style id="handheld-speaker-grilles" data-no-theme>
 /* Realistic deeply recessed 3D moulded speaker grilles with pill-rounded slots, lip highlights, and inner mesh. */
@@ -15243,7 +15478,6 @@ html.jays-handheld #jays-batt-meter{margin-right:0;text-indent:0;padding-left:.2
   const header = document.querySelector('main>header');
   const stage = document.querySelector('main .stage');
   const gameCanvas = document.getElementById('game');
-  const headerCanvas = document.getElementById('handheld-header-stars');
   const layer = document.getElementById('jays-handheld-display-calibration');
   const status = document.getElementById('jays-handheld-display-status');
   const toast = document.getElementById('jays-handheld-display-set-toast');
@@ -15623,7 +15857,14 @@ html.jays-handheld #handheld-recess{display:block}
     
   }
   fit();
-  setInterval(fit, 100);
+  const soon = () => requestAnimationFrame(fit);
+  addEventListener('resize', soon);
+  new MutationObserver(soon).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  if (window.ResizeObserver) {
+    const watch = new ResizeObserver(soon);
+    document.querySelectorAll('main, main>header, #game').forEach(el => watch.observe(el));
+  }
+  setInterval(fit, 1000); // catches moves that change no size
 })();
 </script>
 <style id="controls-anchor-bottom">
