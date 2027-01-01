@@ -4688,14 +4688,26 @@ html.jays-transparent-borders select {
     const margin = 12;
     // Actual (visual) edges – include split & dodge so we reverse when the
     // player actually sees them hit the side.
-    const leftEdge = Math.min(...living.map(a => a.x - CONFIG.alienHalfWidth));
-    const rightEdge = Math.max(...living.map(a => a.x + CONFIG.alienHalfWidth));
+    let leftEdge = Math.min(...living.map(a => a.x - CONFIG.alienHalfWidth));
+    let rightEdge = Math.max(...living.map(a => a.x + CONFIG.alienHalfWidth));
     // Base width without temporary offsets – used only to decide if a drop is safe.
     const baseX = a => a.x - (a.dodge?.applied || 0) - (a.split || 0);
     const baseLeft = Math.min(...living.map(a => baseX(a) - CONFIG.alienHalfWidth));
     const baseRight = Math.max(...living.map(a => baseX(a) + CONFIG.alienHalfWidth));
     const fleetWidth = baseRight - baseLeft;
     const playWidth = WIDTH - 2 * margin;
+    // Split gaps or dodges can leave both sides touching at once, which froze the fleet and
+    // made it jitter. Judge the edges without those offsets when that happens, and squeeze
+    // a formation that is itself too wide to move.
+    if (leftEdge <= margin + 1 && rightEdge >= WIDTH - margin - 1) {
+      if (fleetWidth > playWidth - 20) {
+        const mid = (baseLeft + baseRight) / 2;
+        const k = 1 - Math.min(1, dt * 2) * (1 - (playWidth - 24) / fleetWidth);
+        for (const alien of living) alien.x += (alien.x - mid) * (k - 1);
+      }
+      leftEdge = baseLeft;
+      rightEdge = baseRight;
+    }
     const nextLeft = leftEdge + direction * alienSpeed * dt;
     const nextRight = rightEdge + direction * alienSpeed * dt;
     const hitLeading =
@@ -16386,5 +16398,17 @@ html.jays-ios-app body{height:100vh;min-height:100vh}
 html.jays-ios-app .overlay.home{bottom:auto;height:100vh}
 </style>
 <script>if (navigator.standalone === true) document.documentElement.classList.add('jays-ios-app');</script>
+<style id="unfolded-header-overlap">
+/* Unfolded: keep the Options and new high score headers clear of what is under them. */
+@media(min-width:600px){
+  html:root #options #options-box{height:auto!important;min-height:100dvh!important;padding-top:var(--hdr-top)!important}
+  html:root #options #options-box::before{display:none}
+  html:root #options #options-box>h2{position:static!important;transform:none;flex:0 0 auto;margin-bottom:10px!important}
+  html:root .overlay.home.entry-mode{padding-top:calc(var(--hs-vv-top,0px) + var(--hdr-top) + 120px)}
+}
+@media(min-width:600px) and (max-height:800px){
+  html:root #options .opt-row+.opt-row{margin-top:6px!important}
+}
+</style>
 </body>
 </html>
