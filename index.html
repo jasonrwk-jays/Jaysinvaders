@@ -16379,5 +16379,12 @@ html #options #options-box>*,html .overlay .pause-choices{zoom:var(--ui-fit,1)}
   schedule();
 })();
 </script>
+<style id="ios-standalone-full-height">
+/* iPhone home-screen app: the page can stop short of the bottom of the screen, leaving a white bar. */
+html.jays-ios-app{min-height:calc(100% + env(safe-area-inset-top,0px));background:#050817}
+html.jays-ios-app body{height:100vh;min-height:100vh}
+html.jays-ios-app .overlay.home{bottom:auto;height:100vh}
+</style>
+<script>if (navigator.standalone === true) document.documentElement.classList.add('jays-ios-app');</script>
 </body>
 </html>
