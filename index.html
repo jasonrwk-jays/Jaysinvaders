@@ -617,7 +617,7 @@ html.jays-transparent-borders select {
 </style>
 </head>
 <body><div id="jays-ios-bg" aria-hidden="true" style="position:fixed;inset:0;z-index:-1;background:#000;pointer-events:none"></div><div id="boot-cover" style="position:fixed;inset:0;z-index:100000;background:#000"></div><script>document.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById('boot-cover')?.remove())));</script><main>
-<header><h1>JAYS INVADERS <span style="color:#ff3b4f;text-shadow:0 0 18px #c4001a">ADVANCED</span></h1><div class="stats"><span>SCORE <b id="score">000000</b></span><span>HI-SCORE <b id="hiscore">000000</b></span><span>WAVE <b id="wave">01</b></span><span><i class="hud-label">SHIELD LEVEL</i> <b id="lives"><span class="shields shield-green"><span class="shield-bar shield-bar-left"></span><span class="shield-icon"><svg viewBox="-25 -25 50 49" aria-hidden="true"><path d="M0-24L24 15 8 10 0 17-8 10-24 15Z"/><path style="fill:#fff" d="M-3-9h6v17h-6z"/><path style="fill:#a66bff" d="M-12 15h7v8h-7zM5 15h7v8H5z"/></svg></span><span class="shield-bar shield-bar-right"></span></span></b></span><span><i class="hud-label">CIVILIANS <b id="civs">10</b></i></span></div>
+<header><h1>JAYS INVADERS <span style="color:#ff3b4f;text-shadow:0 0 18px #c4001a">ADVANCED</span></h1><div class="stats"><span>SCORE <b id="score">000000</b></span><span>HI-SCORE <b id="hiscore">000000</b></span><span>UFO WAVE <b id="wave">01</b></span><span><i class="hud-label">SHIELD LEVEL</i> <b id="lives"><span class="shields shield-green"><span class="shield-bar shield-bar-left"></span><span class="shield-icon"><svg viewBox="-25 -25 50 49" aria-hidden="true"><path d="M0-24L24 15 8 10 0 17-8 10-24 15Z"/><path style="fill:#fff" d="M-3-9h6v17h-6z"/><path style="fill:#a66bff" d="M-12 15h7v8h-7zM5 15h7v8H5z"/></svg></span><span class="shield-bar shield-bar-right"></span></span></b></span><span><i class="hud-label">CIVILIANS <b id="civs">10</b></i></span></div>
 </header>
 <div class="stage"><canvas id="game" width="900" height="970" role="img" aria-label="Jays Invaders Advanced game area"></canvas>
 <div id="laser-charge-meter" role="meter" aria-label="Laser charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Laser charge">
@@ -1368,7 +1368,7 @@ html.jays-transparent-borders select {
 
   function updateStorm(dt) {
     storm.flash = Math.max(0, storm.flash - dt);
-    if (!(rain.active && wind.active)) { storm.wait = 1.2; return; }
+    if (!(rain.active && wind.active && (window.jaysDevRunning || window.jaysEventEnabled?.('lightning') !== false))) { storm.wait = 1.2; return; }
     storm.wait -= dt;
     if (storm.wait > 0) return;
     storm.wait = 4 + Math.random() * 6;
@@ -1914,7 +1914,8 @@ html.jays-transparent-borders select {
     master: 'jaysInvadersSfxVolumeMaster',
     truck: 'jaysInvadersSfxVolumeTruck',
     wind: 'jaysInvadersSfxVolumeWind',
-    rain: 'jaysInvadersSfxVolumeRain'
+    rain: 'jaysInvadersSfxVolumeRain',
+    arc: 'jaysInvadersSfxVolumeArc'
   });
   function loadSoundEffectVolume(effect) {
     const key = SOUND_EFFECT_VOLUME_KEYS[effect];
@@ -1932,7 +1933,8 @@ html.jays-transparent-borders select {
     master: loadSoundEffectVolume('master'),
     truck: loadSoundEffectVolume('truck'),
     wind: loadSoundEffectVolume('wind'),
-    rain: loadSoundEffectVolume('rain')
+    rain: loadSoundEffectVolume('rain'),
+    arc: loadSoundEffectVolume('arc')
   };
   function getSoundEffectVolume(effect) {
     return Object.prototype.hasOwnProperty.call(soundEffectVolumes, effect)
@@ -8245,7 +8247,7 @@ html.jays-transparent-borders select {
         if ((a.swapping || a.swooping || a.aggro) && a.renderY > limit) a.renderY = limit;
       }
     } else if (arc.state === 'failing') {
-      if (arc.sound <= 0) { playNoise(0.07, 0.084, 3200, 'highpass'); arc.sound = 0.05 + Math.random() * 0.09; }
+      if (arc.sound <= 0) { playNoise(0.07, 0.084 * getSoundEffectVolumeMultiplier('arc'), 3200, 'highpass'); arc.sound = 0.05 + Math.random() * 0.09; }
       if (arc.t >= 2.2) arcState('broken');
     } else if (arc.state === 'broken') {
       if (arc.t >= 2) arcState('failed');
@@ -8305,7 +8307,7 @@ html.jays-transparent-borders select {
       hum = { gain, oscillators };
     }
     for (const [osc, freq] of hum.oscillators) osc.frequency.setTargetAtTime(freq * (0.4 + 0.6 * p), audio.currentTime, 0.1);
-    hum.gain.gain.setTargetAtTime(on ? 0.004 * (0.4 + 0.6 * p) : 0, audio.currentTime, 0.15);
+    hum.gain.gain.setTargetAtTime(on ? 0.004 * (0.4 + 0.6 * p) * getSoundEffectVolumeMultiplier('arc') : 0, audio.currentTime, 0.15);
   }
 
   // Soaks up an alien shot that reaches the shield.
@@ -8316,7 +8318,7 @@ html.jays-transparent-borders select {
     for (let i = 0; i < 22; i++) {
       arc.sparks.push({ x, y, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 190, life: 0.25 + Math.random() * 0.35 });
     }
-    playNoise(0.09, 0.049, 2600, 'highpass');
+    playNoise(0.09, 0.049 * getSoundEffectVolumeMultiplier('arc'), 2600, 'highpass');
     arc.flash = 1;
     if (++arc.hits >= ARC.hits) {
       arc.fails++;
@@ -8580,6 +8582,7 @@ html.jays-transparent-borders select {
     if (name === 'arc') return arc.state === 'up' || arc.state === 'idle';
     if (name === 'rain') return !rain.active;
     if (name === 'wind') return !wind.active;
+    if (name === 'lightning') return !rain.active && !wind.active;
     return true;
   }
 
@@ -8671,6 +8674,7 @@ html.jays-transparent-borders select {
       launchReinforcementFleet();
     } else if (name === 'arc') { started = arc.state === 'idle'; if (started) arcState('inbound'); }
     else if (name === 'rain') { startRain(false); rain.timer = window.jaysTimes.rainLasts ? eventTime('rainLasts') : 15; }
+    else if (name === 'lightning') { startRain(false); startWind(false); rain.timer = wind.timer = 15; }
     else if (name === 'wind') { startWind(false); wind.timer = window.jaysTimes.windLasts ? eventTime('windLasts') : 15; }
     return started;
   }
@@ -12332,7 +12336,7 @@ main > .hint{display:none}
     ['assault-hail', 'ASSAULT: HAIL'], ['assault-lasers', 'ASSAULT: LASERS'], ['assault-swirl', 'ASSAULT: SWIRL'],
     ['drone', 'ATTACK DRONE'], ['core', 'POWER CORE'], ['arc', 'ARC SHIELD DROP'],
     ['abduction', 'ABDUCTION'], ['chase', 'SPACE CHASE'], ['swoop', 'SWOOP ATTACK'],
-    ['formation', 'FORMATION CHANGE'], ['reinforcements', 'REINFORCEMENTS'], ['rain', 'RAIN'], ['wind', 'WIND']
+    ['formation', 'FORMATION CHANGE'], ['reinforcements', 'REINFORCEMENTS'], ['rain', 'RAIN'], ['wind', 'WIND'], ['lightning', 'LIGHTNING']
   ];
   let eventPrefs = {};
   try { eventPrefs = JSON.parse(localStorage.getItem('jaysEventPrefs') || '{}') || {}; } catch { eventPrefs = {}; }
@@ -12444,7 +12448,7 @@ main > .hint{display:none}
     };
     const collectSfxVolumes = () => {
       const out = {};
-      for (const effect of ['master', 'truck', 'wind', 'rain']) {
+      for (const effect of ['master', 'truck', 'arc', 'wind', 'rain']) {
         try { out[effect] = window.jaysGetSoundEffectVolume?.(effect) ?? 100; } catch { out[effect] = 100; }
       }
       return out;
@@ -12548,7 +12552,7 @@ main > .hint{display:none}
           }
         }
         if (data.sfxVolumes && typeof data.sfxVolumes === 'object') {
-          for (const effect of ['master', 'truck', 'wind', 'rain']) {
+          for (const effect of ['master', 'truck', 'arc', 'wind', 'rain']) {
             if (Number.isFinite(data.sfxVolumes[effect])) window.jaysSetSoundEffectVolume?.(effect, data.sfxVolumes[effect]);
           }
         }
@@ -12790,6 +12794,7 @@ main > .hint{display:none}
     for (const [id, label] of TESTS) {
       const row = add('div', '', 'display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:7px;margin:14px 0 8px');
       row.dataset.devLayoutKey = 'test-' + id;
+      if (id === 'lightning') row.dataset.devLayoutItemId = 'test-lightning';
       add('span', label, 'font-weight:bold;flex:1 0 100%', row);
       if (TIMES[id]) timeEditor(row, TIMES[id]);
       const chanceKey = id.startsWith('assault-') ? 'assault' : id;
@@ -12866,7 +12871,7 @@ main > .hint{display:none}
       localStorage.setItem('jaysGlow', window.jaysGlowOff ? 'off' : 'on');
     });
 
-    add('div', 'ADVANCED MUSIC INTRO LOOPS', 'font-weight:bold;margin:12px 0 6px');
+    add('div', 'MODERN INTRO LOOPS', 'font-weight:bold;margin:12px 0 6px');
     const introLoopRow = add('div', '', 'display:flex;align-items:center;gap:8px;margin:8px 0');
     const introLoopInput = add('input', '', 'box-sizing:border-box;width:76px;padding:7px;background:#1a0104;color:#fff;border:1px solid #ff5566;border-radius:6px;font:16px monospace;text-align:center', introLoopRow);
     introLoopInput.type = 'number'; introLoopInput.min = '1'; introLoopInput.max = '99'; introLoopInput.step = '1';
@@ -12990,8 +12995,9 @@ main > .hint{display:none}
       paintSfxMaster();
     });
     resetVolumeSliders.push(() => { sfxMasterSlider.value = window.jaysSetSoundEffectVolume('master', 100); paintSfxMaster(); });
-    for (const [label, effect] of [['TRUCK / REBUILD', 'truck'], ['WIND', 'wind'], ['RAIN', 'rain']]) {
+    for (const [label, effect] of [['TRUCK / REBUILD', 'truck'], ['ARC SHIELD', 'arc'], ['WIND', 'wind'], ['RAIN', 'rain']]) {
       const volumeRow = add('div', '', 'margin:8px 0 12px');
+      if (effect === 'arc') volumeRow.dataset.devLayoutItemId = 'sfx-arc-shield';
       const volumeHeading = add('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px', volumeRow);
       add('span', label, 'font-weight:bold;font-size:13px', volumeHeading);
       const volumeValue = add('span', '', 'font:12px monospace;opacity:.9', volumeHeading);
@@ -13266,7 +13272,12 @@ main > .hint{display:none}
           if (item && !usedItems.has(itemId)) { info.content.appendChild(item); usedItems.add(itemId); }
         }
       }
+      const isNew = id => layout === defaultLayout || !Object.values(layout?.items || {}).some(ids => Array.isArray(ids) && ids.includes(id));
+      const itemWith = selector => [...panel.querySelectorAll(selector)][0]?.closest('[data-dev-setting-item]');
+      const move = (id, after) => { const item = panel.querySelector('[data-dev-setting-item-id="' + id + '"]'); if (item && after && isNew(id)) after.after(item); };
       for (const sectionId of orderedIds) panel.appendChild(sectionById.get(sectionId).element);
+      move('sfx-arc-shield', itemWith('[aria-label="TRUCK / REBUILD sound effect volume"]'));
+      move('test-lightning', itemWith('[data-dev-layout-key="test-wind"]'));
     };
     const moveDraggedBlock = (kind, node, clientX, clientY) => {
       const target = document.elementFromPoint(clientX, clientY);
@@ -13988,12 +13999,24 @@ main>div[style*="relative"] .touch-row{gap:12px}
     /* Handheld: the play area stays joined to the header screen. */
     if (document.documentElement.classList.contains('jays-handheld')) return;
     if (document.documentElement.classList.contains('jays-spaced') && !matchMedia('(min-width:600px)').matches) return;
+    /* Unfolded: equal gaps from the header text to the visible play screen and from there to PAUSE + MENU. */
+    if (matchMedia('(min-width:600px)').matches) {
+      const pause = document.getElementById('menu-btn').getBoundingClientRect();
+      const text = Math.max(...[...head.querySelectorAll('.stats>span')].map(el => el.getBoundingClientRect().bottom));
+      const box = canvas.getBoundingClientRect();
+      let top = box.top, bottom = box.bottom;
+      if (getComputedStyle(canvas).objectFit === 'contain') {
+        const spare = Math.max(0, box.height - box.width * canvas.height / canvas.width) / 2;
+        top += spare; bottom -= spare;
+      }
+      if (pause.height && Number.isFinite(text)) stage.style.top = Math.round(((pause.top - bottom) - (top - text)) / 2) + 'px';
+      return;
+    }
     const c = canvas.getBoundingClientRect();
     const above = c.top - head.getBoundingClientRect().bottom;
     const below = bar.getBoundingClientRect().top - c.bottom;
     const mid = Math.max(0, Math.round((below - above) / 2));
-    /* The controls lift by 10px; offset half of that in the centring math, then 5px more. */
-    stage.style.top = (matchMedia('(min-width:600px)').matches ? Math.max(-4, mid - 4) - 5 : mid) + 'px';
+    stage.style.top = mid + 'px';
   }
   const later = () => requestAnimationFrame(centre);
   window.jaysCentrePlay = later;
@@ -16396,6 +16419,11 @@ html #options #options-box>*,html .overlay .pause-choices{zoom:var(--ui-fit,1)}
 html.jays-ios-app{min-height:calc(100% + env(safe-area-inset-top,0px));background:#050817}
 html.jays-ios-app body{height:100vh;min-height:100vh}
 html.jays-ios-app .overlay.home{bottom:auto;height:100vh}
+/* main must be as tall as body, or the controls ride high. */
+html.jays-ios-app main{height:100vh;max-height:100vh}
+@media(max-width:599px){html.jays-ios-app.jays-handheld main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 20px) !important}}
+/* Solid top on the main menu, so nothing pale shows behind the status bar. */
+html.jays-ios-app.jays-handheld .overlay.home:not(.entry-mode)::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 32px);z-index:-1;pointer-events:none;background:linear-gradient(#050817 70%,rgba(5,8,23,0))}
 </style>
 <script>if (navigator.standalone === true) document.documentElement.classList.add('jays-ios-app');</script>
 <style id="unfolded-header-overlap">
@@ -16413,5 +16441,60 @@ html.jays-ios-app .overlay.home{bottom:auto;height:100vh}
   html:root #options .opt-row+.opt-row{margin-top:6px!important}
 }
 </style>
+<style id="centred-stats">
+@media(min-width:600px){
+html body header .stats{grid-template-columns:1fr auto 1fr !important}
+html body header .stats>span:nth-child(1){justify-self:start}
+html body header .stats>span:nth-child(2){justify-self:center}
+html body header .stats>span:nth-child(3){justify-self:end}
+}
+</style>
+<style id="folded-score-row">
+/* Folded: HI-SCORE dead centre, SCORE and WAVE lined up with the row below. */
+@media(max-width:599px){
+  html body header .stats{grid-template-columns:1fr auto 1fr !important;column-gap:4px !important}
+  html body header .stats>span:nth-child(1){justify-self:start}
+  html body header .stats>span:nth-child(2){justify-self:center}
+  html body header .stats>span:nth-child(3){justify-self:end;letter-spacing:.7px;margin-right:-.7px}
+  html body header .stats>span:nth-child(n+4){grid-area:2/1/3/4 !important;white-space:nowrap}
+  html body header .stats>span:nth-child(-n+3),html body header .stats>span:nth-child(-n+3) b{font-size:12px !important;white-space:nowrap}
+}
+</style>
+<script id="unfolded-stats-width">
+/* Unfolded only: the header text spans the play screen, with the middle item dead centre. */
+(() => {
+  const game = document.getElementById('game'), stats = document.querySelector('main > header > .stats');
+  if (!game || !stats) return;
+  const fit = () => {
+    let w = game.clientWidth;
+    if (getComputedStyle(game).objectFit === 'contain') w = Math.min(w, game.clientHeight * game.width / game.height);
+    const on = innerWidth >= 600 && w > 0;
+    for (const p of ['width', 'max-width']) on ? stats.style.setProperty(p, Math.round(w - 8) + 'px', 'important') : stats.style.removeProperty(p);
+  };
+  new ResizeObserver(fit).observe(game);
+  addEventListener('resize', fit);
+})();
+</script>
+<script id="even-score-row">
+/* SCORE and UFO WAVE get the same width, so HI-SCORE sits centred with equal gaps. */
+(() => {
+  const row = document.querySelectorAll('main > header > .stats > span');
+  if (row.length < 3) return;
+  const a = row[0], c = row[2];
+  const fit = () => {
+    for (const el of [a, c]) el.style.letterSpacing = el.style.marginRight = '';
+    const wa = a.getBoundingClientRect().width, wc = c.getBoundingClientRect().width;
+    if (wa < 1 || wc < 1) return;
+    const el = wa < wc ? a : c;
+    const ls = (parseFloat(getComputedStyle(el).letterSpacing) || 0) + Math.abs(wa - wc) / el.textContent.length;
+    el.style.letterSpacing = ls.toFixed(3) + 'px';
+    el.style.marginRight = (-ls).toFixed(3) + 'px';
+  };
+  const ro = new ResizeObserver(() => requestAnimationFrame(fit));
+  ro.observe(a.parentElement); ro.observe(a); ro.observe(c);
+  if (document.fonts) document.fonts.ready.then(fit);
+  fit();
+})();
+</script>
 </body>
 </html>
