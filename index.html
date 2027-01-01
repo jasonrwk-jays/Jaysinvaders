@@ -24,12 +24,14 @@
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines)
    3. For a note that should not require a game download, publish/update notes.json beside the game:
       {"revision":"1","notes":"Your message here"}. Increment revision whenever the message changes. */
-window.UPDATE_VERSION = "0.8.75";
+window.UPDATE_VERSION = "0.8.77";
 // Where to look for game updates. Empty means the address the game was loaded from.
 window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
 // Optional notes.json URL override. Empty means notes.json beside the configured update URL.
 window.JAYS_NOTES_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.77", "\nAuto Soundtrack: only affects in-game music by wave. Menus untouched."],
+  ["0.8.76", "\nNew default music mode: Auto Soundtrack.\nLevels 1-4: Retro, 5-9: Advanced, 10+: Modern."],
   ["0.8.75", "\nGeneral fixes."],
   ["0.8.74", "\n\nNotes can now be updated independently of the game version.\n"],
   ["0.8.73 D", "\n\nAudio indicator polish\n\nADVANCED and MODERN use a softer red flash in NORMAL audio mode, without an underline.\n"],
@@ -2421,11 +2423,19 @@ html.jays-transparent-borders select {
       stopAdvancedGameplayBuffer();
       return;
     }
-    const modernLoopedIntroOverride = inGame && musicMode === 'standard' && !advancedMusicDecodeFailed &&
+    // Auto Soundtrack: only affects in-game music (waves 1-4 retro, 5-9 advanced, 10+ modern).
+    // All menus and other screens are left completely alone.
+    let effectiveMusicMode = musicMode;
+    if (musicMode === 'auto' && inGame) {
+      if (game.wave <= 4) effectiveMusicMode = 'retro';
+      else if (game.wave <= 9) effectiveMusicMode = 'advanced';
+      else effectiveMusicMode = 'standard';
+    }
+    const modernLoopedIntroOverride = inGame && effectiveMusicMode === 'standard' && !advancedMusicDecodeFailed &&
       !chase && rush.state !== 'retreat' && rush.state !== 'rush';
     if (modernLoopedIntroOverride) {
       music.nextTime = audio.currentTime + 0.04;
-      setAdvancedGameplayBuffer(audio, true, musicMode);
+      setAdvancedGameplayBuffer(audio, true, effectiveMusicMode);
       return;
     }
     setAdvancedGameplayBuffer(audio, false);
@@ -2433,15 +2443,15 @@ html.jays-transparent-borders select {
     while (music.nextTime < audio.currentTime + lookAhead) {
       const step = audioState.musicStep++;
       // Off silences in-game music only; the menu theme and every sound effect use separate paths.
-      if (inGame && musicMode === 'off') { music.nextTime += 0.21; continue; }
+      if (inGame && effectiveMusicMode === 'off') { music.nextTime += 0.21; continue; }
       if (chase && inGame) { scheduleChaseMusic(audio); continue; }
       if (inGame && (rush.state === 'retreat' || rush.state === 'rush')) { scheduleRushMusic(audio); continue; }
-      if (inGame && musicMode === 'retro') { scheduleRetroGameplayMusic(audio, step); continue; }
-      if (inGame && musicMode === 'advanced') { scheduleRetroSynthMusic(audio, step); continue; }
+      if (inGame && effectiveMusicMode === 'retro') { scheduleRetroGameplayMusic(audio, step); continue; }
+      if (inGame && effectiveMusicMode === 'advanced') { scheduleRetroSynthMusic(audio, step); continue; }
       if (onMenu) {
         scheduleOriginalThemeMusic(audio, step);
       } else {
-        scheduleRetroGameplayMusic(audio, step, musicMode);
+        scheduleRetroGameplayMusic(audio, step, inGame ? effectiveMusicMode : musicMode);
       }
     }
   }
@@ -2542,7 +2552,7 @@ html.jays-transparent-borders select {
   };
 
   // Options screen: saved Music, Speech, Rumble, Screen (CRT) and Theme settings.
-  window.jaysOptions = { music: 'standard', speech: 'medium', rumble: true, flashlight: true, crt: 'arcade', theme: 'blue', handheld: 'colour', sound: 'normal' };
+  window.jaysOptions = { music: 'auto', speech: 'medium', rumble: true, flashlight: true, crt: 'arcade', theme: 'blue', handheld: 'colour', sound: 'normal' };
   let savedOptions = {};
   try { savedOptions = JSON.parse(localStorage.getItem('jaysOptions')) || {}; Object.assign(window.jaysOptions, savedOptions); } catch {}
   window.jaysOptions.speech = normalizeSpeechSetting(window.jaysOptions.speech);
@@ -2550,11 +2560,12 @@ html.jays-transparent-borders select {
   const normalizeMusicSetting = value => {
     if (value === false || value === 'off') return 'off';
     if (value === 'current' || value === 'modern') return 'standard';
-    return ['standard', 'retro', 'advanced'].includes(value) ? value : 'standard';
+    if (value === 'auto') return 'auto';
+    return ['standard', 'retro', 'advanced', 'auto'].includes(value) ? value : 'auto';
   };
   window.jaysOptions.music = normalizeMusicSetting(window.jaysOptions.music);
-  // Default / first load / RESET TO DEFAULTS use Modern (standard). A user-saved
-  // music mode (retro, advanced, standard, off) is kept across reloads.
+  // Default / first load / RESET TO DEFAULTS use Auto Soundtrack. A user-saved
+  // music mode (auto, retro, advanced, standard, off) is kept across reloads.
   window.jaysOptions.rumble = window.jaysOptions.rumble !== false;
   window.jaysOptions.flashlight = window.jaysOptions.flashlight !== false;
   // FLASH stays off until the player has answered the flash message (no camera request before that).
@@ -2567,7 +2578,7 @@ html.jays-transparent-borders select {
       theme: 'blue',
       handheld: 'colour',
       crt: isFoldedInit ? 'dotmatrix' : 'arcade',
-      music: 'standard', speech: 'medium', sound: 'normal', rumble: true, flashlight: false, swapRows: false, spaced: true, optVer: 6
+      music: 'auto', speech: 'medium', sound: 'normal', rumble: true, flashlight: false, swapRows: false, spaced: true, optVer: 6
     });
     if (isFoldedInit) window.jaysOptions.handheldPrevCrt = 'arcade';
     else delete window.jaysOptions.handheldPrevCrt;
@@ -8772,7 +8783,7 @@ html.jays-transparent-borders select {
       if (wind.level > 0) {
         wind.gustTime = (wind.gustTime || 0) + dt;
         const g = wind.gustTime;
-        const push = (24 * Math.sin(g * 1.8) + 14 * Math.sin(g * 4.1 + 1)) * wind.level;
+        const push = (24 * Math.cos(g * 1.8) + 14 * Math.cos(g * 4.1 + 1)) * wind.level; // swings both ways
         ship.x = Math.max(CONFIG.shipHalfWidth + 4,
           Math.min(WIDTH - CONFIG.shipHalfWidth - 4, ship.x + push * dt));
       }
@@ -10283,6 +10294,12 @@ html.jays-transparent-borders select {
   bindHoldButton('left', 'left');
   bindHoldButton('right', 'right');
   bindHoldButton('fire', 'fire');
+  // iPhone can lose a button release: once no finger is on the glass, let go of everything.
+  const releaseAll = event => {
+    if (!event.touches.length) input.held.left = input.held.right = input.held.fire = false;
+  };
+  window.addEventListener('touchend', releaseAll, true);
+  window.addEventListener('touchcancel', releaseAll, true);
   function bindHoldActivate(id, action) {
     const btn = $(id);
     if (!btn) return;
@@ -10337,6 +10354,7 @@ html.jays-transparent-borders select {
 
   // Game controller (Bluetooth, wireless or USB)
   const padPrev = {};
+  let padCentred = false; // ignore a stick until it has rested in the middle once
   const padHold = { 1: 'shield-btn', 2: 'emp', 3: 'airdrop-btn' };
   const padPointer = (id, type) => $(id)?.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true }));
   function padMenu(step, press) {
@@ -10358,7 +10376,9 @@ html.jays-transparent-borders select {
     requestAnimationFrame(pollPad);
     const pad = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected);
     const b = i => !!pad?.buttons[i]?.pressed;
-    const x = pad?.axes[0] || 0, y = pad?.axes[1] || 0;
+    const rawX = pad?.axes[0] || 0, y = pad?.axes[1] || 0;
+    if (!pad) padCentred = false; else if (Math.abs(rawX) < 0.2) padCentred = true;
+    const x = padCentred ? rawX : 0;
     const now = {
       left: b(14) || x < -0.35, right: b(15) || x > 0.35, fire: b(0) || b(7),
       up: b(12) || y < -0.5, down: b(13) || y > 0.5,
@@ -11037,6 +11057,7 @@ html.jays-transparent-borders select {
 #instr dt{font-weight:900;color:#9df5ff;text-align:center;padding-right:0}
 #instr dd{color:#d5e6f2;text-align:left}
 #instr-back{margin-top:12px}
+#instr::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#050b20;z-index:2}
 #instr-box dl{width:100%;position:relative;left:-22px}
 #options{position:fixed;inset:0;z-index:99990;background:#050b20;display:none;overflow:auto}
 #options canvas{position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0;max-width:none;max-height:none;background:none;pointer-events:none}
@@ -11428,8 +11449,21 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
   let scrollHeld = false, scrollDragging = false, scrollVel = 0, dragStartY = 0, dragStartPos = 0, lastMoveY = 0, lastMoveT = 0, suppressClick = false;
   const clampScroll = v => Math.max(0, Math.min(scrollMax, v));
   // Header sits at the same height as the Options / High Scores headers (measured on those screens).
-  const topGap = () => (innerHeight < 500 ? 14 : Math.min(60, innerHeight * 0.057));
+  const safe = side => {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-' + side + ',0px)';
+    document.body.appendChild(d);
+    const h = d.offsetHeight; d.remove(); return h;
+  };
+  let safeTop = 0, safeBottom = 0;
+  const baseGap = () => (innerHeight < 500 ? 14 : Math.min(60, innerHeight * 0.057));
+  const topGap = () => Math.max(baseGap(), safeTop + 8);
+  // Measured live, so late layout changes can never cut off the bottom button.
+  const measureScroll = () => {
+    scrollMax = Math.max(0, box.offsetHeight * scrollK + topGap() + Math.max(baseGap(), safeBottom + 24) - el.clientHeight);
+  };
   function fit() {
+    safeTop = safe('top'); safeBottom = safe('bottom');
     cv.width = innerWidth; cv.height = innerHeight;
     // The original layout is sized with the newer entries hidden, so it looks exactly as before.
     const extras = box.querySelectorAll('.instr-new');
@@ -11447,9 +11481,8 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
     box.style.setProperty('--instr-k', k);
     // Now add the newer entries. If they no longer fit on screen the page scrolls slowly by itself.
     extras.forEach(n => { n.style.display = ''; });
-    const full = box.offsetHeight * k;
     scrollK = k; scrollPos = 0; scrollDir = 1; scrollWaitUntil = 0; scrollLast = 0; scrollHeld = false; scrollDragging = false; scrollVel = 0;
-    scrollMax = Math.max(0, full - (innerHeight - topGap() * 2)); // same gap under the button as above the header
+    measureScroll();
     applyScroll(0); // always start with the header where the other screens put theirs
   }
   el.style.touchAction = 'none';
@@ -11509,6 +11542,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
     box.style.top = (topGap() + h * scrollK / 2 - s) + 'px';
   }
   function autoScroll(t) {
+    measureScroll();
     if (!scrollMax) { scrollLast = t; return; }
     const dt = scrollLast ? Math.min(0.1, (t - scrollLast) / 1000) : 0;
     scrollLast = t;
@@ -11678,8 +11712,8 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
     el.querySelectorAll('[data-opt]').forEach(b => {
       const opt = b.dataset.opt;
       if (opt === 'music') {
-        const mode = ['retro', 'advanced', 'standard', 'off'].includes(window.jaysOptions.music) ? window.jaysOptions.music : 'standard';
-        const labels = { retro: 'RETRO', advanced: 'ADVANCED', standard: 'MODERN', off: 'OFF' };
+        const mode = ['auto', 'retro', 'advanced', 'standard', 'off'].includes(window.jaysOptions.music) ? window.jaysOptions.music : 'auto';
+        const labels = { auto: 'AUTO', retro: 'RETRO', advanced: 'ADVANCED', standard: 'MODERN', off: 'OFF' };
         b.textContent = labels[mode];
         b.setAttribute('aria-pressed', String(mode !== 'off'));
         b.setAttribute('aria-label', 'gameplay music ' + labels[mode].toLowerCase());
@@ -11762,7 +11796,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
   }
   function doReset() {
     const isFolded = !matchMedia('(min-width:600px)').matches;
-    const defs = { theme: 'blue', crt: 'arcade', handheld: 'colour', music: 'standard', speech: 'medium', sound: 'normal', rumble: true };
+    const defs = { theme: 'blue', crt: 'arcade', handheld: 'colour', music: 'auto', speech: 'medium', sound: 'normal', rumble: true };
     delete window.jaysOptions.handheldPrevCrt;
     delete window.jaysOptions.handheldCrt;
     window.jaysOptions.spaced = true;
@@ -11815,7 +11849,7 @@ html.jays-white #screen-viewer button.primary{background:#f2f5f8 !important;colo
     else if (toggle) {
       const opt = toggle.dataset.opt;
       if (opt === 'music') {
-        const order = ['retro', 'advanced', 'standard', 'off'];
+        const order = ['auto', 'retro', 'advanced', 'standard', 'off'];
         const current = order.indexOf(window.jaysOptions.music);
         window.jaysSetOption('music', order[(current + 1) % order.length]);
       } else if (opt === 'speech') {
@@ -13868,6 +13902,9 @@ html[data-jays-led-style="old"] #jays-batt-meter i{background:var(--jays-leds-ro
   document.body.appendChild(chip);
 }).catch(() => {});
 </script>
+<style id="handheld-status-bar" data-no-theme>
+html.jays-handheld body::after{top:max(1px,env(safe-area-inset-top,0px)) !important}
+</style>
 </body></html>
 <style>
 
@@ -14338,6 +14375,8 @@ html.jays-handheld main>div[style*="relative"]::after{
 
   const apply = () => {
     const root = document.documentElement;
+    /* iPhone has no battery information: show the power LED instead of an empty space. */
+    if (!navigator.getBattery && mode.endsWith('battery')) mode = mode.startsWith('old-') ? 'old-green' : 'green';
     const colour = mode.replace('old-', '');
     root.dataset.jaysLedStyle = mode.startsWith('old-') ? 'old' : 'striped';
     if (colour === 'battery') {
@@ -14353,7 +14392,8 @@ html.jays-handheld main>div[style*="relative"]::after{
 
   window.jaysIndicatorLabel = apply;
   window.jaysCycleIndicator = () => {
-    mode = modes[(modes.indexOf(mode) + 1) % modes.length];
+    do mode = modes[(modes.indexOf(mode) + 1) % modes.length];
+    while (!navigator.getBattery && mode.endsWith('battery'));
     try { localStorage.setItem(key, mode); } catch {}
     return apply();
   };
