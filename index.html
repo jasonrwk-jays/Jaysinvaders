@@ -754,7 +754,7 @@ html.jays-transparent-borders select {
     shieldHitBannerDuration: 2.0,
     redFlashDuration: 0.26,
     waveIntroDuration: 3.0,
-    deathPauseDuration: 2.5,
+    deathPauseDuration: 2.85,
     maxFrameDelta: 0.25,
     fixedStep: 1 / 60,
     maxSubSteps: 8,
@@ -1069,7 +1069,7 @@ html.jays-transparent-borders select {
   window.jaysTimeDefaults = {
     mothership: [6, 16], swarm: [3, 9], cloak: [5, 13], assault: [3, 8], drone: [75, 150], arc: [3, 35],
     abduction: [16, 32], chase: [12, 12], swoop: [5.5, 10.5], formation: [13, 24], swap: [10.5, 18],
-    rain: [60, 150], rainLasts: [10, 35], wind: [60, 150], windLasts: [10, 35]
+    rain: [60, 150], rainLasts: [10, 35], wind: [60, 150], windLasts: [10, 35], death: [2.85, 2.85]
   };
   try { window.jaysTimes = JSON.parse(localStorage.getItem('jaysTimes')) || {}; } catch { window.jaysTimes = {}; }
   function eventTime(key) {
@@ -2578,7 +2578,7 @@ html.jays-transparent-borders select {
       theme: 'blue',
       handheld: 'colour',
       crt: isFoldedInit ? 'dotmatrix' : 'arcade',
-      music: 'auto', speech: 'medium', sound: 'normal', rumble: true, flashlight: false, swapRows: false, spaced: true, optVer: 6
+      music: window.jaysOptions.devMusicPick || 'auto', speech: 'medium', sound: 'normal', rumble: true, flashlight: false, swapRows: false, spaced: true, optVer: 6
     });
     if (isFoldedInit) window.jaysOptions.handheldPrevCrt = 'arcade';
     else delete window.jaysOptions.handheldPrevCrt;
@@ -3992,7 +3992,8 @@ html.jays-transparent-borders select {
       colors.forEach((color, i) => addBurst(ship.x, ship.y, color, 60 - i * 6));
       ship.destroyed = true;
     }
-    deathTimer = CONFIG.deathPauseDuration;
+    deathLength = deathSeconds();
+    deathTimer = deathLength;
     setMode('dying');
     shipExplosionSound();
   }
@@ -8580,6 +8581,7 @@ html.jays-transparent-borders select {
   // True when the named test event has fully finished and the game is idle again.
   function isDevTestDone(name) {
     if (name === 'mothership') return mother.state === 'idle';
+    if (name === 'death') return false; // updateDying ends this one
     if (name === 'swarm') return rush.state === 'idle';
     if (name === 'cloak') return cloak.state === 'idle';
     if (name && name.startsWith('assault-')) return aggro.state === 'idle';
@@ -8660,7 +8662,9 @@ html.jays-transparent-borders select {
     // These can't run under a raised shield, so take it down first.
     if (arc.state === 'up' && ['abduction', 'chase', 'arc'].includes(name)) { arcState('idle'); arc.noAbduct = 0; }
     let started = true;
-    if (name === 'mothership') {
+    if (name === 'death') {
+      finishGame();
+    } else if (name === 'mothership') {
       motherPlanned = false;
       Object.assign(mother, { state: 'warning', t: CONFIG.mothershipWarningDuration, beep: 0, wait: null });
     } else if (name === 'swarm') {
@@ -8942,8 +8946,14 @@ html.jays-transparent-borders select {
   }
 
   // Death strike: the mothership rushes the screen, fires a red beam and everything goes white.
-  const DEATH = { rise: 0.4, fire: 1.3, white: 1.6 };
-  const deathClock = () => CONFIG.deathPauseDuration - deathTimer;
+  const DEATH = { rise: 0.4, fire: 1.55, white: 1.95 };
+  let deathLength = CONFIG.deathPauseDuration;
+  const deathSeconds = () => {
+    const set = window.jaysDemo ? 0 : Number(window.jaysTimes?.death?.[0]);
+    return set ? Math.min(10, Math.max(1, set)) : CONFIG.deathPauseDuration;
+  };
+  // Position on the original timeline, so every phase stretches with the chosen length.
+  const deathClock = () => (deathLength - deathTimer) * CONFIG.deathPauseDuration / deathLength;
   let deathWhite = null;
   function setDeathWhite(level) {
     if (!deathWhite) {
@@ -8965,7 +8975,7 @@ html.jays-transparent-borders select {
     if (window.jaysDemo) return;
     const now = deathClock(), passed = at => before < at && now >= at;
     if (effectAllowed()) {
-      if (passed(DEATH.rise)) playTone(55, 0.9, 'sawtooth', 0.09, 240);
+      if (passed(DEATH.rise)) playTone(55, (DEATH.fire - DEATH.rise) * deathLength / CONFIG.deathPauseDuration, 'sawtooth', 0.09, 240);
       if (now >= DEATH.fire && now < DEATH.fire + 1) holdBeamHum(); // same harsh buzz as the red fleet lasers
     }
     setDeathWhite(Math.max(0, Math.min(1, (now - DEATH.white + 0.15) / 0.15)));
@@ -9009,7 +9019,10 @@ html.jays-transparent-borders select {
     const before = deathClock();
     deathTimer -= dt;
     updateDeathStrike(before);
-    if (deathTimer <= 0) showGameOver();
+    if (deathTimer > 0) return;
+    // A developer test goes back to the menu: no game over or score entry.
+    if (devTestActive === 'death') returnFromDevTest();
+    else showGameOver();
   }
 
   function drawShip(time = 0) {
@@ -12457,14 +12470,17 @@ main > .hint{display:none}
     const head = add('h2', 'DEVELOPER MENU', 'margin:0 0 12px;text-align:center;color:#ff5566');
     const section = text => add('h3', text, 'margin:48px 0 14px;text-align:center;color:#ff5566;border-top:2px solid #ff5566;padding-top:20px');
     section('EXPORT AND IMPORT');
-    const exportButton = add('button', 'EXPORT TO FILE', BUTTON + 'width:100%;background:#d61f33');
+    const exportButton = add('button', 'EXPORT GAME SETTINGS', BUTTON + 'width:100%;background:#d61f33');
     exportButton.type = 'button';
-    const importButton = add('button', 'IMPORT FROM FILE', BUTTON + 'width:100%;background:#7a0f1c;margin-top:10px');
+    const exportDevOrderButton = add('button', 'EXPORT GAME DEV ORDER', BUTTON + 'width:100%;background:#7a0f1c;margin-top:10px');
+    exportDevOrderButton.type = 'button';
+    exportDevOrderButton.dataset.devLayoutItemId = 'export-dev-order';
+    const importButton = add('button', 'IMPORT SETTINGS OR DEV ORDER', BUTTON + 'width:100%;background:#7a0f1c;margin-top:10px');
     importButton.type = 'button';
     const importFile = add('input', '', 'display:none');
     importFile.type = 'file';
     importFile.accept = '.json,application/json';
-    const backupNote = add('div', 'Exports and imports saved game and developer settings.', 'font-size:12px;opacity:.8;margin-top:6px');
+    const backupNote = add('div', 'GAME export files. They do not include your GitHub token.', 'font-size:12px;opacity:.8;margin-top:6px');
     const SWITCHES = ['jaysAutoUpdate', 'jaysScoreUpdates', 'jaysShowFps', 'jaysCap60', 'jaysGlow'];
     const DEV_SETTINGS_LAYOUT_KEY = 'jaysDevSettingsLayout';
     let readDevSettingsLayout = () => {
@@ -12509,7 +12525,7 @@ main > .hint{display:none}
       try {
         const switches = {};
         for (const key of SWITCHES) { const value = get(key); if (value !== null) switches[key] = value; }
-        const data = { app: 'jays-dev-settings',
+        const data = { app: 'jays-dev-settings', exportedFrom: 'GAME',
           updateUrl: updateInput.value.trim(), scoreUrl: scoreInput.value.trim(),
           switches, events: eventPrefs, times: window.jaysTimes, chances: window.jaysChances, waves: window.jaysWaves,
           options: collectOptions(), musicVolumes: collectMusicVolumes(), sfxVolumes: collectSfxVolumes(),
@@ -12518,10 +12534,10 @@ main > .hint{display:none}
           devSettingsLayout: readDevSettingsLayout() };
         const link = document.createElement('a');
         link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-        link.download = 'jays-dev-settings.json';
+        link.download = 'jays-GAME-settings.json';
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-        backupNote.textContent = 'Exported jays-dev-settings.json.';
+        backupNote.textContent = 'Exported jays-GAME-settings.json.';
       } catch { backupNote.textContent = 'Export failed on this device.'; }
     };
     importButton.onclick = () => { importFile.value = ''; importFile.click(); };
@@ -12530,7 +12546,17 @@ main > .hint{display:none}
       if (!file) return;
       let data;
       try { data = JSON.parse(await file.text()); } catch {}
-      if (data?.app !== 'jays-dev-settings') { backupNote.textContent = 'That is not a developer settings file.'; return; }
+      if (data?.app === 'jays-in-game-dev-order') {
+        if (data.version !== 2 || !Array.isArray(data.sections) || !data.items || typeof data.items !== 'object') { backupNote.textContent = 'That is not a valid GAME dev order file.'; return; }
+        try { localStorage.setItem(DEV_SETTINGS_LAYOUT_KEY, JSON.stringify({ version: 2, sections: data.sections, items: data.items })); }
+        catch { backupNote.textContent = 'This device could not save the imported order.'; return; }
+        closeDevMenuNow();
+        openDevMenu();
+        notify('GAME DEV ORDER IMPORTED');
+        return;
+      }
+      if (data?.app === 'jays-dev-layout') { backupNote.textContent = 'That is a TESTER dev order file. Import it in the tester app.'; return; }
+      if (data?.app !== 'jays-dev-settings') { backupNote.textContent = 'That is not a developer settings or dev order file.'; return; }
       try {
         for (const [key, url, fallback] of [['jaysUpdateUrl', data.updateUrl, window.JAYS_UPDATE_URL || location.origin + location.pathname],
           ['jaysScoreUrl', data.scoreUrl, window.jaysDefaultScoreUrl]]) {
@@ -12608,7 +12634,8 @@ main > .hint{display:none}
         if (Number.isFinite(data.demoLengthSeconds)) {
           try { window.jaysSetDemoLengthSeconds?.(data.demoLengthSeconds); } catch {}
         }
-        if (Object.prototype.hasOwnProperty.call(data, 'devSettingsLayout')) {
+        // A tester file's menu order does not fit the game menu, so keep the game's own.
+        if (data.exportedFrom !== 'TESTER' && !('repo' in data) && Object.prototype.hasOwnProperty.call(data, 'devSettingsLayout')) {
           try {
             const layout = data.devSettingsLayout;
             if (layout === null) localStorage.removeItem(DEV_SETTINGS_LAYOUT_KEY);
@@ -12671,14 +12698,14 @@ main > .hint{display:none}
         if (!base.pathname.split('/').pop().includes('.') && !base.pathname.endsWith('/')) base.pathname += '/';
         let remote = '', via = '';
         try {
-          const response = await fetch(cacheBust(new URL('version.json', base).href), { cache: 'no-store' });
+          const response = await fetch(cacheBust(new URL('version.json', base).href), { cache: 'no-store', signal: AbortSignal.timeout?.(10000) });
           if (response.ok) {
             const data = await response.json();
             if (typeof data?.version === 'string' && data.version.trim()) { remote = data.version.trim(); via = 'version.json'; }
           }
         } catch {}
         if (!remote) {
-          const response = await fetch(cacheBust(base.href), { cache: 'no-store' });
+          const response = await fetch(cacheBust(base.href), { cache: 'no-store', signal: AbortSignal.timeout?.(10000) });
           if (!response.ok) throw new Error('HTTP ' + response.status);
           const html = await response.text();
           const match = html.match(/window\.UPDATE_VERSION\s*=\s*["']([^"']+)["']/);
@@ -12848,6 +12875,21 @@ main > .hint{display:none}
       };
       const b = add('button', 'RUN', BUTTON + 'min-width:58px;padding:7px 5px;background:#d61f33', row);
       b.type = 'button';
+      if (id === 'mothership') {
+        const d = add('button', 'RUN DEATH ANIMATION', BUTTON + 'flex:1;padding:7px 5px;background:#7a0f1c', row);
+        timeEditor(row, [['death', 'Death animation length (1 to 10)', true]]);
+        d.type = 'button';
+        d.onclick = () => {
+          window.jaysDevTests = ['death'];
+          try { localStorage.setItem('jaysDevTests', JSON.stringify(window.jaysDevTests)); } catch {}
+          d.disabled = true;
+          closeThen(() => {
+            document.getElementById('options-back')?.click();
+            window.jaysDevFreshGame?.();
+            document.getElementById('start')?.click();
+          });
+        };
+      }
       b.onclick = () => {
         // RUN deliberately overrides the gameplay ON/OFF switch for this one test.
         window.jaysDevTests = [id];
@@ -12937,6 +12979,22 @@ main > .hint{display:none}
     };
     paintAdvancedPath();
     add('div', 'BYPASS is the default; NORMAL is available as a fallback.', 'font-size:12px;opacity:.8');
+    const musicModes = [['auto', 'AUTO'], ['retro', 'RETRO'], ['advanced', 'ADVANCED'], ['standard', 'MODERN'], ['off', 'OFF']];
+    const musicRow = add('div', '', 'display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 6px');
+    add('span', 'DEFAULT MUSIC MODE', 'font-weight:bold', musicRow);
+    const musicButton = add('button', '', BUTTON + 'min-width:90px;background:#1a0104;color:#fff;border:1px solid #ff5566', musicRow);
+    musicButton.type = 'button';
+    musicRow.dataset.devLayoutItemId = 'default-music-mode';
+    const musicIndex = () => Math.max(0, musicModes.findIndex(m => m[0] === window.jaysOptions?.music));
+    const paintMusic = () => { musicButton.textContent = musicModes[musicIndex()][1]; };
+    musicButton.onclick = () => {
+      const next = musicModes[(musicIndex() + 1) % musicModes.length][0];
+      window.jaysOptions.devMusicPick = next;
+      window.jaysSetOption('music', next);
+      paintMusic();
+    };
+    paintMusic();
+    add('div', 'AUTO plays Retro on levels 1-4, Advanced on 5-9 and Modern from 10.', 'font-size:12px;opacity:.8');
     const resetVolumeSliders = [];
     const guardVolumeSliderTouch = slider => {
       slider.style.touchAction = 'pan-y';
@@ -13105,12 +13163,6 @@ main > .hint{display:none}
     layoutHelp.textContent = 'Drag the ⋮⋮ handles to reorder settings, move them between sections, or reorder whole sections. The trial order saves on this device and is included in settings export/import.';
     layoutHelp.style.cssText = 'font-size:12px;opacity:.9;margin:0 0 8px';
     layoutToolbar.appendChild(layoutHelp);
-    const exportDevOrderButton = document.createElement('button');
-    exportDevOrderButton.type = 'button';
-    exportDevOrderButton.textContent = 'EXPORT DEV ORDER ONLY';
-    exportDevOrderButton.setAttribute('aria-label', 'Export only the in-game developer screen order, without settings or credentials');
-    exportDevOrderButton.style.cssText = BUTTON + 'width:100%;background:#7a0f1c;margin-bottom:8px';
-    layoutToolbar.appendChild(exportDevOrderButton);
     const restoreLayoutButton = document.createElement('button');
     restoreLayoutButton.type = 'button';
     restoreLayoutButton.textContent = 'RESTORE ORIGINAL DEV SETTINGS ORDER';
@@ -13176,28 +13228,18 @@ main > .hint{display:none}
     const builtInDevSettingsLayout = {
   "version": 2,
   "sections": [
-    "section-version-and-what-s-new",
     "section-updates-and-hi-scores",
+    "section-version-and-what-s-new",
     "section-test-modes",
     "section-tweaks",
     "section-export-and-import"
   ],
   "items": {
-    "section-updates-and-hi-scores": [
-      "setting-001",
-      "setting-002",
-      "setting-003",
-      "setting-004"
-    ],
-    "section-version-and-what-s-new": [
-      "remote-version-check",
-      "download-current-game"
-    ],
     "section-test-modes": [
-      "setting-007",
       "setting-024",
       "setting-025",
       "setting-026",
+      "setting-007",
       "setting-015",
       "setting-016",
       "setting-017",
@@ -13205,32 +13247,35 @@ main > .hint{display:none}
       "setting-020",
       "setting-021",
       "setting-014",
-      "setting-010",
-      "setting-011",
       "setting-013",
+      "setting-011",
       "setting-012",
+      "setting-010",
       "setting-009",
       "setting-019",
       "setting-008",
+      "setting-022",
       "setting-023",
-      "setting-022"
+      "test-lightning"
     ],
     "section-tweaks": [
       "setting-027",
       "setting-028",
       "setting-029",
-      "setting-031",
-      "setting-030",
-      "modern-intro-repeat-volume",
       "setting-032",
+      "setting-031",
+      "default-music-mode",
       "setting-033",
       "setting-034",
       "setting-035",
+      "modern-intro-repeat-volume",
+      "setting-030",
       "setting-036",
       "setting-037",
       "setting-038",
-      "setting-039",
+      "sfx-arc-shield",
       "setting-040",
+      "setting-039",
       "setting-041"
     ],
     "section-export-and-import": [
@@ -13273,10 +13318,10 @@ main > .hint{display:none}
         const data = { app: 'jays-in-game-dev-order', ...serializeDevSettingsLayout() };
         const link = document.createElement('a');
         link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-        link.download = 'jays-in-game-dev-order.json';
+        link.download = 'jays-GAME-dev-order.json';
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-        notify('EXPORTED IN-GAME DEV ORDER ONLY');
+        notify('EXPORTED jays-GAME-dev-order.json');
       } catch { notify('DEV ORDER EXPORT FAILED'); }
     };
     const saveDevSettingsLayout = () => {
@@ -13434,15 +13479,37 @@ main > .hint{display:none}
     }
     for (const item of allItems.values()) bindDevDragHandle(item.querySelector('button'), item, 'setting');
 
-    const storedDevSettingsLayout = readDevSettingsLayout();
+    // A new built-in order replaces an order saved on this device, once.
+    let storedDevSettingsLayout = readDevSettingsLayout();
+    try {
+      if (localStorage.getItem('jaysDevOrderRevision') !== 'v6') { storedDevSettingsLayout = null; localStorage.setItem('jaysDevOrderRevision', 'v6'); }
+    } catch {}
     readDevSettingsLayout = serializeDevSettingsLayout;
     if (storedDevSettingsLayout) {
       applyDevSettingsLayout(storedDevSettingsLayout);
       saveDevSettingsLayout();
     } else applyDevSettingsLayout(defaultLayout);
+    // Export and import buttons keep the same order in the game and the tester.
+    const pinBackupButtons = () => {
+      const list = panel.querySelector('[data-dev-layout-section="section-export-and-import"] [data-dev-layout-content]');
+      for (const button of [importButton, exportButton, exportDevOrderButton]) {
+        const item = button.closest('[data-dev-setting-item]');
+        if (list && item) list.appendChild(item);
+      }
+    };
+    pinBackupButtons();
+    // Same red button outlines as the tester (the game's page style hides them).
+    setTimeout(() => panel.querySelectorAll('[data-dev-layout-section="section-export-and-import"] button').forEach(b => b.style.setProperty('border-color', '#ff5566', 'important')), 0);
+    // Restore sits at the very bottom of the menu, below the export and import buttons.
+    const exportEnd = panel.querySelector('[data-dev-layout-section="section-export-and-import"] [data-dev-layout-content]')?.parentElement;
+    if (exportEnd) {
+      restoreLayoutButton.style.marginTop = '10px';
+      exportEnd.appendChild(restoreLayoutButton);
+    }
     restoreLayoutButton.onclick = () => {
       try { localStorage.removeItem(DEV_SETTINGS_LAYOUT_KEY); } catch {}
       applyDevSettingsLayout(defaultLayout);
+      pinBackupButtons();
       notify('ORIGINAL DEV SETTINGS ORDER RESTORED');
     };
     const close = add('button', 'CLOSE', BUTTON + 'background:#7a0f1c;width:100%;margin-top:16px');
