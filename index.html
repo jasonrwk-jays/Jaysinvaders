@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" class="jays-transparent-borders">
-<head>
+<head><script id="jays-baked-settings">(function(){try{var p={"revision":"bake-myek5hz9","defaults":{"jaysTimes":"{}","jaysChances":"{}","jaysWaves":"{}","jaysEventPrefs":"{\"mothership\":true,\"swarm\":true,\"cloak\":true,\"assault-hail\":true,\"assault-lasers\":true,\"assault-swirl\":true,\"drone\":true,\"core\":true,\"arc\":true,\"abduction\":true,\"chase\":true,\"swoop\":true,\"formation\":true,\"reinforcements\":true,\"rain\":true,\"wind\":true,\"lightning\":true}","jaysOptions":"{\"music\":\"auto\",\"devMusicPick\":\"auto\"}","jaysDevTests":"[]","jaysInvadersMusicVolumeRetro":"100","jaysInvadersMusicVolumeAdvanced":"100","jaysInvadersMusicVolumeModern":"100","jaysInvadersModernIntroRepeatVolume":"80","jaysInvadersSfxVolumeMaster":"100","jaysInvadersSfxVolumeTruck":"100","jaysInvadersSfxVolumeWind":"110","jaysInvadersSfxVolumeRain":"110","jaysInvadersSfxVolumeArc":"100","jaysInvadersSfxVolumeLightning":"110","jaysModernIntroLoops":"6","jaysAdvancedAudioTestBypass":"on","jaysDemoIntroLoops":"3","jaysDemoLengthSeconds":"45","jaysAutoUpdate":"off","jaysScoreUpdates":"off"},"force":["jaysTimes","jaysChances","jaysWaves","jaysEventPrefs","jaysDevTests","jaysOptions","jaysAutoUpdate","jaysScoreUpdates","jaysInvadersMusicVolumeRetro","jaysInvadersMusicVolumeAdvanced","jaysInvadersMusicVolumeModern","jaysInvadersModernIntroRepeatVolume","jaysInvadersSfxVolumeMaster","jaysInvadersSfxVolumeTruck","jaysInvadersSfxVolumeWind","jaysInvadersSfxVolumeRain","jaysInvadersSfxVolumeArc","jaysInvadersSfxVolumeLightning","jaysModernIntroLoops","jaysAdvancedAudioTestBypass","jaysDemoIntroLoops","jaysDemoLengthSeconds"]};var old=localStorage.getItem("jaysBakedSettingsRevision");var forceNow=old!==p.revision;for(var k in p.defaults){if(!Object.prototype.hasOwnProperty.call(p.defaults,k))continue;if(forceNow&&p.force.indexOf(k)!==-1)localStorage.setItem(k,p.defaults[k]);else if(localStorage.getItem(k)===null)localStorage.setItem(k,p.defaults[k]);}if(forceNow)localStorage.setItem("jaysBakedSettingsRevision",p.revision);}catch(e){}})();</script>
 <script>if (location.search === '?closed') {
   document.documentElement.innerHTML = '<head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;background:#02050d;color:#d8faff;font:800 18px/1.5 system-ui,sans-serif;text-align:center"><div id="done-msg">Okay! Run the game from the installed icon.</div><button id="done-ok" type="button" style="width:200px;height:52px;border-radius:12px;border:2px solid #5ceaff;background:#087f9b;color:#fff;font:900 18px system-ui,sans-serif">OK</button></body>';
   // OK tries to close the tab. If it stays open, show the reminder on every press.
@@ -24,12 +24,13 @@
    2. add a new line at the TOP of UPDATE_HISTORY with the same version (keep the old lines)
    3. For a note that should not require a game download, publish/update notes.json beside the game:
       {"revision":"1","notes":"Your message here"}. Increment revision whenever the message changes. */
-window.UPDATE_VERSION = "0.8.77";
+window.UPDATE_VERSION = "0.8.78";
 // Where to look for game updates. Empty means the address the game was loaded from.
-window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders/";
+window.JAYS_UPDATE_URL = "https://jasonrwk-jays.github.io/Jaysinvaders";
 // Optional notes.json URL override. Empty means notes.json beside the configured update URL.
 window.JAYS_NOTES_URL = "";
 window.UPDATE_HISTORY = [
+  ["0.8.78", "\nGeneral fixes."],
 ];
 /* ============================================ */
 /* Glow switch (developer menu > Tweaks): when off, every canvas shadowBlur is forced to 0. */
